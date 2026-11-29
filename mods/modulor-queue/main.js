@@ -35,17 +35,18 @@ function findNode(node, id) {
 const isNarrow = () => (findNode(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
 function toggleRail() {
+  const defW = shared("modulor.winTier") === "laptop" ? 212 : 272;
   const curW = findNode(layout(), "sidebar")?.size?.px;
   const narrowing = !isNarrow();
   if (narrowing) {
-    if (typeof curW === "number") setShared("modulor.sidebarWidth", curW);
+    if (typeof curW === "number" && curW >= 160) setShared("modulor.sidebarWidth", curW);
     run("layout.hide", { id: "sidebar-quota" });
     run("layout.hide", { id: "sidebar-spaces" });
-    run("layout.resize", { id: "sidebar", px: window()?.platform === "macos" ? 78 : 54 });
+    run("layout.resize", { id: "sidebar", px: window()?.platform === "macos" ? 78 : 56 });
   } else {
     run("layout.show", { id: "sidebar-quota" });
     run("layout.show", { id: "sidebar-spaces" });
-    run("layout.resize", { id: "sidebar", px: shared("modulor.sidebarWidth") ?? 272 });
+    run("layout.resize", { id: "sidebar", px: Math.max(180, shared("modulor.sidebarWidth") ?? defW) });
   }
 }
 
@@ -227,6 +228,8 @@ export default class ModulorQueue extends View {
     const t = theme();
     const section = props()?.section;
     const isPopup = Boolean(props()?.popup);
+    const sidebarW = findNode(layout(), "sidebar")?.size?.px ?? 272;
+    const compact = !isPopup && sidebarW < 240;
     if (section === "spaces") return this.renderSpaces(t);
 
     const w = window();
@@ -354,9 +357,9 @@ export default class ModulorQueue extends View {
 
       const mainRow = h_flex()
         .id(`mq-${a.address}`)
-        .px(10)
-        .py(7)
-        .gap(8)
+        .px(compact ? 8 : 10)
+        .py(compact ? 5 : 7)
+        .gap(compact ? 6 : 8)
         .items_start()
         .border_b(1)
         .border_color(a.focused ? "#191816" : t.border)
@@ -472,7 +475,7 @@ export default class ModulorQueue extends View {
       .text_color(t.foreground)
       .child(
         h_flex()
-          .h(36)
+          .h(compact ? 32 : 36)
           .flex_none()
           .pl(!isPopup && macLights ? (collapsed ? 10 : 78) : 10)
           .pr(8)
@@ -485,86 +488,34 @@ export default class ModulorQueue extends View {
               .bg(t.raised)
               .child(div().text_size(11.5).font_semibold().text_color(t.foreground).child("MODULOR QUEUE"))
               .child(
-                h_flex()
-                  .gap(6)
+                div()
+                  .id("mq-pop-close")
+                  .px(5)
+                  .h(20)
+                  .flex()
                   .items_center()
-                  .child(
-                    div()
-                      .id("mq-pop-27")
-                      .px(5)
-                      .h(20)
-                      .flex()
-                      .items_center()
-                      .border(1)
-                      .border_color(t.border)
-                      .bg(t.surface)
-                      .font_family("Geist Mono")
-                      .text_size(10)
-                      .text_color(t.muted)
-                      .cursor_pointer()
-                      .tooltip("Switch to 27-inch layout (Cmd+Shift+0)")
-                      .hover((s) => s.bg(t.foreground).text_color(t.background))
-                      .on_click(() => {
-                        closeOverlay(props().overlay);
-                        run("layout.switch", { name: "modulor-27" });
-                      })
-                      .child("27\""),
-                  )
-                  .child(
-                    div()
-                      .id("mq-pop-close")
-                      .px(5)
-                      .h(20)
-                      .flex()
-                      .items_center()
-                      .cursor_pointer()
-                      .text_size(10.5)
-                      .text_color(t.muted)
-                      .hover((s) => s.bg(t.hover).text_color(t.foreground))
-                      .on_click(() => closeOverlay(props().overlay))
-                      .child("ESC"),
-                  ),
+                  .cursor_pointer()
+                  .text_size(10.5)
+                  .text_color(t.muted)
+                  .hover((s) => s.bg(t.hover).text_color(t.foreground))
+                  .on_click(() => closeOverlay(props().overlay))
+                  .child("ESC"),
               ),
           )
           .when(!isPopup && !collapsed, (el) =>
             el
               .child(div().text_size(11.5).font_semibold().text_color(t.foreground).child("MODULOR"))
               .child(
-                h_flex()
-                  .gap(4)
-                  .items_center()
-                  .child(
-                    div()
-                      .id("mq-switch-13")
-                      .px(5)
-                      .h(20)
-                      .flex()
-                      .items_center()
-                      .border(1)
-                      .border_color(t.border)
-                      .bg(t.surface)
-                      .font_family("Geist Mono")
-                      .text_size(10)
-                      .text_color(t.muted)
-                      .cursor_pointer()
-                      .tooltip("Switch to 13-inch Air focus layout (Cmd+Shift+9)")
-                      .hover((s) => s.bg(t.foreground).text_color(t.background))
-                      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-                      .on_click(() => run("layout.switch", { name: "modulor-13" }))
-                      .child("13\""),
-                  )
-                  .child(
-                    div()
-                      .id("mq-collapse")
-                      .p(3)
-                      .cursor_pointer()
-                      .text_color(t.muted)
-                      .tooltip("Collapse rail")
-                      .hover((s) => s.bg(t.hover).text_color(t.foreground))
-                      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-                      .on_click(toggleRail)
-                      .child(svg("mods/modulor-bar/icons/sidebar.svg").size(14)),
-                  ),
+                div()
+                  .id("mq-collapse")
+                  .p(3)
+                  .cursor_pointer()
+                  .text_color(t.muted)
+                  .tooltip("Collapse rail")
+                  .hover((s) => s.bg(t.hover).text_color(t.foreground))
+                  .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+                  .on_click(toggleRail)
+                  .child(svg("mods/modulor-bar/icons/sidebar.svg").size(14)),
               ),
           )
           .when(collapsed, (el) =>
@@ -614,6 +565,96 @@ export default class ModulorQueue extends View {
           )
           .children(queueRows),
       )
+      .when(collapsed && !isPopup, (el) => {
+        const spList = spaces();
+        const actSp = spList.find((s) => s.active);
+        const mk = actSp?.machine ?? "__local__";
+        const mTel = telStore[mk] ?? telStore.__local__ ?? {};
+        const latEmail = mTel.latest_email || (mTel.active_emails ?? [])[0];
+        const g5Rem = latEmail ? mTel.accounts?.[latEmail]?.quota?.["gemini-5h"]?.remaining_pct : null;
+        const g5Col =
+          typeof g5Rem !== "number"
+            ? t.muted
+            : g5Rem <= 15
+              ? t.blocked
+              : g5Rem <= 35
+                ? t.working
+                : t.foreground;
+        const spAlert = spList.some((s) => s.status === "blocked")
+          ? t.blocked
+          : spList.some((s) => s.status === "done")
+            ? t.done
+            : null;
+        return el.child(
+          v_flex()
+            .flex_none()
+            .p(4)
+            .gap(4)
+            .border_t(1)
+            .border_color(t.border)
+            .bg(t.raised)
+            .child(
+              h_flex()
+                .id("mq-mini-qta")
+                .h(22)
+                .px(4)
+                .items_center()
+                .justify_center()
+                .bg(t.surface)
+                .border(1)
+                .border_color(typeof g5Rem === "number" && g5Rem <= 15 ? t.blocked : t.border)
+                .font_family("Geist Mono")
+                .text_size(9.5)
+                .font_semibold()
+                .text_color(g5Col)
+                .cursor_pointer()
+                .tooltip("Quota & Token Load (Cmd+Alt+Q)")
+                .hover((s) => s.bg(t.hover))
+                .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+                .on_click(() =>
+                  openOverlay({
+                    mod: "modulor-bar",
+                    kind: "popup",
+                    width: 460,
+                    height: 340,
+                    props: { popup: "quota" },
+                  }),
+                )
+                .child(typeof g5Rem === "number" ? `G ${Math.round(g5Rem)}%` : "QTA"),
+            )
+            .child(
+              h_flex()
+                .id("mq-mini-sp")
+                .h(22)
+                .px(4)
+                .gap(4)
+                .items_center()
+                .justify_center()
+                .bg(t.surface)
+                .border(1)
+                .border_color(t.border)
+                .font_family("Geist Mono")
+                .text_size(9.5)
+                .font_semibold()
+                .text_color(t.foreground)
+                .cursor_pointer()
+                .tooltip("Switch Space")
+                .hover((s) => s.bg(t.hover))
+                .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+                .on_click(() =>
+                  openOverlay({
+                    mod: "modulor-strip",
+                    kind: "popup",
+                    width: 280,
+                    height: 340,
+                    props: { popup: "spaces" },
+                  }),
+                )
+                .when(Boolean(spAlert), (x) => x.child(div().w(5).h(5).flex_none().bg(spAlert)))
+                .child(`SP ${spList.length}`),
+            ),
+        );
+      })
       .when(!section && !collapsed, (el) =>
         el.child(
           div()

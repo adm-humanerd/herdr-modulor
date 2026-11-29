@@ -7,6 +7,8 @@ import {
   terminals,
   theme,
   shared,
+  layout,
+  openOverlay,
   props,
   run,
   exec,
@@ -17,6 +19,16 @@ import {
 } from "herdr";
 
 const KEY_TELEMETRY = "modulor.telemetry";
+
+function findNode(node, id) {
+  if (!node) return null;
+  if (node.id === id) return node;
+  for (const ch of node.children ?? []) {
+    const f = findNode(ch, id);
+    if (f) return f;
+  }
+  return null;
+}
 
 function splitAddr(addr) {
   if (!addr) return { machine: "__local__", id: "" };
@@ -115,6 +127,84 @@ export default class ModulorSwarm extends View {
       .slice(0, 3);
 
     const isOverlay = Boolean(props()?.overlay);
+    const panelW = isOverlay ? 380 : (findNode(layout(), "panel")?.size?.px ?? 336);
+    if (!isOverlay && panelW < 150) {
+      const badgeBg = liveCount > 0 ? t.working : nodes.length > 0 ? t.done : t.surface;
+      const badgeFg = liveCount > 0 || nodes.length > 0 ? "#FAF8F4" : t.dim;
+      const badgeTxt = liveCount > 0 ? `${liveCount} RUN` : `${nodes.length} SUB`;
+      return v_flex()
+        .id("modulor-swarm-mini")
+        .size_full()
+        .min_h(0)
+        .bg(t.chrome)
+        .text_color(t.foreground)
+        .child(
+          h_flex()
+            .h(22)
+            .px(6)
+            .flex_none()
+            .items_center()
+            .bg(t.raised)
+            .border_b(1)
+            .border_color(t.border)
+            .child(div().font_family("Geist Mono").text_size(9.5).font_bold().child("SWM")),
+        )
+        .child(
+          v_flex()
+            .id("msw-mini-body")
+            .flex_1()
+            .min_h(0)
+            .p(5)
+            .gap(4)
+            .cursor_pointer()
+            .tooltip("Click to open Swarm & Subagents popup")
+            .hover((s) => s.bg(t.hover))
+            .on_click(() =>
+              openOverlay({
+                mod: "modulor-swarm",
+                kind: "popup",
+                width: 380,
+                height: 340,
+              }),
+            )
+            .child(
+              div()
+                .w_full()
+                .h(22)
+                .px(4)
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(badgeBg)
+                .border(1)
+                .border_color(liveCount > 0 || nodes.length > 0 ? badgeBg : t.border)
+                .font_family("Geist Mono")
+                .text_size(9)
+                .font_bold()
+                .text_color(badgeFg)
+                .when(liveCount > 0, (el) => el.loop("opacity", { from: 0.45, to: 1, period: 900 }))
+                .child(badgeTxt),
+            )
+            .when(nodes.length === 0 && otherActive.length > 0, (el) =>
+              el.child(
+                div()
+                  .w_full()
+                  .h(18)
+                  .px(3)
+                  .flex()
+                  .items_center()
+                  .justify_center()
+                  .bg(t.surface)
+                  .border(1)
+                  .border_color(t.border)
+                  .font_family("Geist Mono")
+                  .text_size(8.5)
+                  .text_color(t.muted)
+                  .child(`${otherActive[0].terminal}·${otherActive[0].subagents.length}`),
+              ),
+            ),
+        );
+    }
 
     return v_flex()
       .id("modulor-swarm")
@@ -187,47 +277,49 @@ export default class ModulorSwarm extends View {
           .min_h(0)
           .overflow_y_scrollbar()
           .when(nodes.length === 0, (el) =>
-            v_flex()
-              .p(10)
-              .gap(6)
-              .child(
-                div()
-                  .text_size(10.5)
-                  .text_color(t.dim)
-                  .child(
-                    sp.id
-                      ? `No subagents spawned in ${sp.id}`
-                      : "Focus an agent pane to inspect subagent tree",
-                  ),
-              )
-              .when(otherActive.length > 0, (subEl) =>
-                subEl.child(
-                  h_flex()
-                    .gap(4)
-                    .flex_wrap()
-                    .children(
-                      otherActive.map((ot) => {
-                        const addr = mk === "__local__" ? ot.terminal : `${mk}/${ot.terminal}`;
-                        return div()
-                          .id(`msw-jmp-${ot.terminal}`)
-                          .px(5)
-                          .h(18)
-                          .flex()
-                          .items_center()
-                          .bg(t.surface)
-                          .border(1)
-                          .border_color(t.border)
-                          .font_family("Geist Mono")
-                          .text_size(9.5)
-                          .text_color(t.foreground)
-                          .cursor_pointer()
-                          .hover((s) => s.bg(t.hover))
-                          .on_click(() => run("agent.focus", { terminal: addr }))
-                          .child(`${ot.terminal} (${ot.subagents.length})`);
-                      }),
+            el.child(
+              v_flex()
+                .p(10)
+                .gap(6)
+                .child(
+                  div()
+                    .text_size(10.5)
+                    .text_color(t.dim)
+                    .child(
+                      sp.id
+                        ? `No subagents spawned in ${sp.id}`
+                        : "Focus an agent pane to inspect subagent tree",
                     ),
+                )
+                .when(otherActive.length > 0, (subEl) =>
+                  subEl.child(
+                    h_flex()
+                      .gap(4)
+                      .flex_wrap()
+                      .children(
+                        otherActive.map((ot) => {
+                          const addr = mk === "__local__" ? ot.terminal : `${mk}/${ot.terminal}`;
+                          return div()
+                            .id(`msw-jmp-${ot.terminal}`)
+                            .px(5)
+                            .h(18)
+                            .flex()
+                            .items_center()
+                            .bg(t.surface)
+                            .border(1)
+                            .border_color(t.border)
+                            .font_family("Geist Mono")
+                            .text_size(9.5)
+                            .text_color(t.foreground)
+                            .cursor_pointer()
+                            .hover((s) => s.bg(t.hover))
+                            .on_click(() => run("agent.focus", { terminal: addr }))
+                            .child(`${ot.terminal} (${ot.subagents.length})`);
+                        }),
+                      ),
+                  ),
                 ),
-              ),
+            ),
           )
           .when(nodes.length > 0, (el) =>
             el

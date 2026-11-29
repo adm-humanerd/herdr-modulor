@@ -239,6 +239,7 @@ export default class ModulorQuota extends View {
                   h_flex()
                     .px(10)
                     .h(24)
+                    .gap(6)
                     .items_center()
                     .justify_between()
                     .bg(isCur ? t.foreground : t.chrome)
@@ -247,8 +248,9 @@ export default class ModulorQuota extends View {
                     .border_color(t.border)
                     .child(
                       div()
+                        .flex_1()
+                        .min_w(0)
                         .truncate()
-                        .max_w(165)
                         .font_family("Geist Mono")
                         .text_size(10.5)
                         .font_semibold()
@@ -256,6 +258,7 @@ export default class ModulorQuota extends View {
                     )
                     .child(
                       div()
+                        .flex_none()
                         .font_family("Geist Mono")
                         .text_size(9.5)
                         .text_color(isCur ? "#C9C3B6" : t.dim)
@@ -325,16 +328,20 @@ export default class ModulorQuota extends View {
                             )
                             .child(
                               h_flex()
+                                .gap(6)
                                 .justify_between()
                                 .items_center()
                                 .child(
                                   div()
+                                    .flex_1()
+                                    .min_w(0)
+                                    .truncate()
                                     .font_family("Geist Mono")
                                     .text_size(9)
                                     .text_color(fcWarn ? t.blocked : t.dim)
                                     .child(fcText),
                                 )
-                                .when(Boolean(spEl), (el) => el.child(spEl)),
+                                .when(Boolean(spEl), (el) => el.child(div().flex_none().child(spEl))),
                             );
                         }),
                       ),

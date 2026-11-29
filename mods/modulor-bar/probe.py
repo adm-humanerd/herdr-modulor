@@ -14,6 +14,7 @@ HOME = Path.home()
 AGY_HOME = HOME / ".gemini" / "antigravity-cli"
 CACHE_DIR = HOME / ".cache" / "herdr-modulor"
 CTX_CACHE_FILE = CACHE_DIR / "ctx-cache.json"
+SUBAGENT_CACHE_FILE = CACHE_DIR / "subagents-cache.json"
 QUOTA_HIST_FILE = CACHE_DIR / "quota-history.jsonl"
 USAGE_LEDGER_FILE = CACHE_DIR / "usage-ledger.json"
 PRICES_FILE = CACHE_DIR / "prices.json"
@@ -27,10 +28,16 @@ TID_RE = re.compile(r"(?:^|\s)HC_TERMINAL_ID=(\S+)")
 MEM_TOOL_PREFIXES = ("memory_", "ontology_", "mcp_agentmemory_")
 INTERNAL_SUBPATHS = (
     "/.gemini/antigravity-cli/brain/",
+    "/.gemini/antigravity-cli/skills/",
+    "/.gemini/antigravity-cli/builtin/",
+    "/.gemini/config/skills/",
+    "/.gemini/config/rules/",
     "/.gemini/skills/",
+    "/.agents/skills/",
     "/.cache/",
 )
 SYSTEM_PREFIXES = (
+    "/tmp/",
     "/dev/",
     "/usr/",
     "/opt/",
@@ -282,6 +289,105 @@ def is_ignored_work_path(fpath):
         if pat in fpath:
             return True
     return False
+
+
+PROJECT_MARKERS = (
+    "package.json",
+    "pyproject.toml",
+    "Cargo.toml",
+    "go.mod",
+    "CMakeLists.txt",
+    "Makefile",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "composer.json",
+    "Gemfile",
+)
+SUBROOT_PARENTS = {
+    ".config",
+    ".local",
+    "marketing",
+    "workspaces",
+    "workplace",
+    "projects",
+    "Developer",
+    "Desktop",
+    "Documents",
+}
+
+
+def resolve_workspace_dir(path_str, home_s):
+    """Resolve the active workspace root for a touched path without falling back to ~/ .git."""
+    if not path_str or not isinstance(path_str, str) or not path_str.startswith("/"):
+        return None, False
+    try:
+        p = Path(path_str)
+        cur = p if p.is_dir() else p.parent
+        while not cur.exists() and cur != cur.parent and str(cur) != "/":
+            cur = cur.parent
+        start_dir = cur
+
+        # 1. Look for a subproject .git root strictly below home_s
+        probe_dir = start_dir
+        for _ in range(9):
+            s_cur = str(probe_dir)
+            if s_cur == home_s:
+                break
+            try:
+                if (probe_dir / ".git").exists():
+                    return s_cur, True
+            except OSError:
+                break
+            if probe_dir == probe_dir.parent or s_cur == "/":
+                break
+            probe_dir = probe_dir.parent
+
+        # 2. Walk up strictly before home_s / "/" for project manifest markers
+        probe_dir = start_dir
+        for _ in range(9):
+            s_cur = str(probe_dir)
+            if s_cur == home_s or s_cur == "/":
+                break
+            try:
+                for marker in PROJECT_MARKERS:
+                    if (probe_dir / marker).exists():
+                        return s_cur, False
+            except OSError:
+                break
+            if probe_dir == probe_dir.parent:
+                break
+            probe_dir = probe_dir.parent
+
+        # 3. Inside home_s without markers: infer top-level (or second-level) project dir
+        home_p = Path(home_s)
+        try:
+            rel = Path(path_str).relative_to(home_p)
+            parts = rel.parts
+        except ValueError:
+            parts = ()
+
+        if str(Path(path_str)) == home_s or (len(parts) <= 1 and not Path(path_str).is_dir()):
+            try:
+                return home_s, (home_p / ".git").exists()
+            except OSError:
+                return home_s, False
+
+        if parts:
+            if parts[0] in SUBROOT_PARENTS and len(parts) >= 2:
+                cand2 = home_p / parts[0] / parts[1]
+                if cand2.is_dir():
+                    return str(cand2), False
+                cand1 = home_p / parts[0]
+                if cand1.is_dir():
+                    return str(cand1), False
+            cand1 = home_p / parts[0]
+            if cand1.is_dir():
+                return str(cand1), False
+            return str(start_dir), False
+
+        return str(start_dir), False
+    except OSError:
+        return None, False
 
 
 def find_git_root(path_str):
@@ -653,36 +759,42 @@ def parse_transcript_tail(cid, tid, now):
                     "target": m_target,
                 })
 
-    # Determine git repo / workspace root from most recent non-brain paths
+    # Determine active workspace root with recency + write-weighted scoring
     inferred_cwd = None
-    fallback_home_git = None
     home_s = str(HOME.resolve())
-    best_work_path = None
-    candidates = [p for _, p in reversed(project_paths_recent)] + list(reversed(cmd_paths_recent))
-    seen_roots = set()
-    for cand in candidates:
-        if best_work_path is None:
-            best_work_path = cand
-        gr = find_git_root(cand)
-        if not gr or gr in seen_roots:
+    scores = {}
+    first_seen_rank = {}
+
+    for idx, (is_write, cand) in enumerate(reversed(project_paths_recent[-12:])):
+        folder, _has_git = resolve_workspace_dir(cand, home_s)
+        if not folder:
             continue
-        seen_roots.add(gr)
-        if gr != home_s:
-            inferred_cwd = gr
-            break
-        elif fallback_home_git is None:
-            fallback_home_git = gr
-    if not inferred_cwd:
-        inferred_cwd = fallback_home_git
+        w = (3.0 if is_write else 1.0) / (1.0 + idx * 0.35)
+        scores[folder] = scores.get(folder, 0.0) + w
+        if folder not in first_seen_rank:
+            first_seen_rank[folder] = idx
+
+    if not scores:
+        for idx, cand in enumerate(reversed(cmd_paths_recent[-8:])):
+            folder, _has_git = resolve_workspace_dir(cand, home_s)
+            if not folder:
+                continue
+            w = 1.0 / (1.0 + idx * 0.35)
+            scores[folder] = scores.get(folder, 0.0) + w
+            if folder not in first_seen_rank:
+                first_seen_rank[folder] = idx
+
+    if scores:
+        non_home = [k for k in scores if k != home_s]
+        pool = non_home if non_home else list(scores.keys())
+        inferred_cwd = max(pool, key=lambda k: (scores[k], -first_seen_rank.get(k, 999)))
 
     work_dir = None
     if inferred_cwd and inferred_cwd != home_s:
-        work_dir = os.path.basename(inferred_cwd)
-    elif best_work_path:
-        # Compact folder label e.g. '.config/herdr-app' or 'packages/core'
-        rel = shorten_path(os.path.dirname(best_work_path) if os.path.isfile(best_work_path) or "." in os.path.basename(best_work_path) else best_work_path)
-        parts = [x for x in rel.replace("~/", "").split("/") if x]
-        work_dir = "/".join(parts[:2]) if parts else os.path.basename(inferred_cwd or "")
+        if inferred_cwd.startswith(home_s + "/.config/"):
+            work_dir = ".config/" + os.path.basename(inferred_cwd)
+        else:
+            work_dir = os.path.basename(inferred_cwd)
 
     working_files = sorted(
         files_map.values(),
@@ -728,6 +840,198 @@ def parse_transcript_tail(cid, tid, now):
             break
     info["subagents"] = dedup_sa
     return info
+
+
+def load_subagent_cache():
+    if not SUBAGENT_CACHE_FILE.exists():
+        return {}
+    try:
+        d = json.loads(SUBAGENT_CACHE_FILE.read_text())
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_subagent_cache(cache, now):
+    try:
+        cutoff_14d = now - 14 * 86400
+        pruned = {
+            k: v
+            for k, v in cache.items()
+            if isinstance(v, dict) and (v.get("updated_at") or 0) >= cutoff_14d
+        }
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = SUBAGENT_CACHE_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(pruned, ensure_ascii=False, separators=(",", ":")))
+        tmp.replace(SUBAGENT_CACHE_FILE)
+    except Exception:
+        pass
+
+
+def sync_subagents_for_cid(cid, now, sa_cache):
+    tp = AGY_HOME / "brain" / cid / ".system_generated" / "logs" / "transcript.jsonl"
+    if not tp.exists():
+        return [], False
+    try:
+        st = tp.stat()
+    except OSError:
+        return [], False
+
+    dirty = False
+    ent = sa_cache.get(cid)
+    if (
+        not isinstance(ent, dict)
+        or ent.get("v") != 1
+        or st.st_size < int(ent.get("offset", 0))
+    ):
+        ent = {
+            "v": 1,
+            "offset": 0,
+            "updated_at": int(now),
+            "pending": [],
+            "items": [],
+        }
+        sa_cache[cid] = ent
+        dirty = True
+
+    off = int(ent.get("offset", 0))
+    if st.st_size > off:
+        try:
+            with tp.open("rb") as f:
+                f.seek(off)
+                chunk = f.read()
+            nl = chunk.rfind(b"\n")
+            if nl >= 0:
+                complete = chunk[: nl + 1]
+                ent["offset"] = off + nl + 1
+                ent["updated_at"] = int(now)
+                dirty = True
+                pending = ent.setdefault("pending", [])
+                items = ent.setdefault("items", [])
+
+                for raw_ln in complete.decode("utf-8", "ignore").splitlines():
+                    if not raw_ln.strip():
+                        continue
+                    if not pending and "invoke_subagent" not in raw_ln and '"swarm"' not in raw_ln:
+                        continue
+                    try:
+                        d = json.loads(raw_ln)
+                    except Exception:
+                        continue
+                    typ = d.get("type") or ""
+                    ep = parse_iso_epoch(d.get("created_at"))
+                    if typ == "GENERIC":
+                        if pending:
+                            item_idx = pending.pop(0)
+                            if item_idx is not None and 0 <= item_idx < len(items):
+                                gst = str(d.get("status") or "DONE").upper()
+                                if gst == "ERROR":
+                                    items[item_idx]["state"] = "error"
+                                elif gst == "RUNNING":
+                                    items[item_idx]["state"] = "running"
+                                else:
+                                    items[item_idx]["state"] = "done"
+                                items[item_idx]["busy"] = items[item_idx]["state"] == "running"
+                                m_cid = CONV_ID_RE.search(str(d.get("content") or ""))
+                                if m_cid:
+                                    items[item_idx]["cid"] = m_cid.group(1)
+                    elif typ == "PLANNER_RESPONSE":
+                        for prev_idx in pending:
+                            if prev_idx is not None and 0 <= prev_idx < len(items):
+                                if items[prev_idx].get("state") == "running":
+                                    items[prev_idx]["state"] = "done"
+                                    items[prev_idx]["busy"] = False
+                        pending.clear()
+
+                        tcs = d.get("tool_calls") or []
+                        has_sa = any(
+                            isinstance(tc, dict) and tc.get("name") in ("invoke_subagent", "swarm")
+                            for tc in tcs
+                        )
+                        if has_sa:
+                            for tc in tcs:
+                                if not isinstance(tc, dict):
+                                    pending.append(None)
+                                    continue
+                                name = tc.get("name") or ""
+                                args = tc.get("args") if isinstance(tc.get("args"), dict) else {}
+                                if name == "invoke_subagent":
+                                    items.append({
+                                        "kind": "subagent",
+                                        "role": unquote_arg(args.get("Role")) or unquote_arg(args.get("TypeName")) or "subagent",
+                                        "type_name": unquote_arg(args.get("TypeName")) or "",
+                                        "model": unquote_arg(args.get("Model")) or "",
+                                        "cid": None,
+                                        "state": "running",
+                                        "spawned_ep": ep,
+                                        "steps": 0,
+                                        "last_tool": None,
+                                        "busy": True,
+                                    })
+                                    pending.append(len(items) - 1)
+                                elif name == "swarm":
+                                    act = unquote_arg(args.get("action"))
+                                    if act == "add":
+                                        items.append({
+                                            "kind": "swarm",
+                                            "role": unquote_arg(args.get("name")) or "worker",
+                                            "type_name": unquote_arg(args.get("workspace")) or "inherit",
+                                            "model": unquote_arg(args.get("model")) or "",
+                                            "cid": None,
+                                            "state": "running",
+                                            "spawned_ep": ep,
+                                            "steps": 0,
+                                            "last_tool": unquote_arg(args.get("brief"))[:42] or None,
+                                            "busy": True,
+                                        })
+                                        pending.append(len(items) - 1)
+                                    elif act == "kill":
+                                        target_name = unquote_arg(args.get("name"))
+                                        for it in items:
+                                            if it.get("kind") == "swarm" and (not target_name or it.get("role") == target_name):
+                                                it["state"] = "done"
+                                                it["busy"] = False
+                                        pending.append(None)
+                                    else:
+                                        pending.append(None)
+                                else:
+                                    pending.append(None)
+
+                if len(items) > 32:
+                    drop = len(items) - 32
+                    ent["items"] = items[drop:]
+                    ent["pending"] = [
+                        (p - drop if p is not None and p >= drop else None)
+                        for p in pending
+                    ]
+        except OSError:
+            pass
+
+    dedup_sa = []
+    seen_sa_cids = set()
+    for raw_sa in reversed(ent.get("items") or []):
+        sa = dict(raw_sa)
+        spawned_ep = sa.pop("spawned_ep", None)
+        age_sec = max(0, int(now - spawned_ep)) if spawned_ep else 0
+        sa["age_sec"] = age_sec
+        scid = sa.get("cid")
+        if scid:
+            if scid in seen_sa_cids:
+                continue
+            seen_sa_cids.add(scid)
+            child = inspect_subagent_cid(scid, now)
+            if child:
+                sa.update(child)
+            elif age_sec > 180 and sa.get("state") == "running":
+                sa["busy"] = False
+                sa["state"] = "done"
+        elif age_sec > 60 and sa.get("state") == "running":
+            sa["busy"] = False
+            sa["state"] = "done"
+        dedup_sa.append(sa)
+        if len(dedup_sa) >= 10:
+            break
+    return dedup_sa, dirty
 
 
 def inspect_subagent_cid(child_cid, now):
@@ -1769,6 +2073,8 @@ def main():
     corpus = load_memory_corpus(db, now)
     ctx_cache = load_ctx_cache()
     cache_dirty = False
+    sa_cache = load_subagent_cache()
+    sa_dirty = False
     global_doc_entries = []
     seen_doc_ids = set()
 
@@ -1794,6 +2100,9 @@ def main():
                 active_methods[email] = auth_method
 
         tr = parse_transcript_tail(cid, tid, now) if cid else {}
+        subagents_list, s_dirty = sync_subagents_for_cid(cid, now, sa_cache) if cid else ([], False)
+        if s_dirty:
+            sa_dirty = True
         all_activations.extend(tr.get("activations") or [])
 
         # Prefer statusLine cache when it belongs to the same active conversation
@@ -1850,7 +2159,7 @@ def main():
             "ctx_keywords": keywords,
             "ctx_memories": ctx_entries,
             "ctx_graph": ctx_graph,
-            "subagents": tr.get("subagents") or [],
+            "subagents": subagents_list,
         }
 
     active_cids_meta = {}
@@ -1868,6 +2177,8 @@ def main():
 
     if cache_dirty:
         save_ctx_cache(ctx_cache)
+    if sa_dirty:
+        save_subagent_cache(sa_cache, now)
     all_activations.sort(key=lambda x: x.get("age_sec", 999999))
     accounts, latest_email = normalize_accounts(active_emails, active_methods, now)
     update_quota_history_and_forecast(accounts, now)

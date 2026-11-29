@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { panes, props, run, theme, shared, home } from "herdr";
+import { panes, props, run, theme, shared, home, settings } from "herdr";
 
 const KEY_TELEMETRY = "modulor.telemetry";
 
@@ -87,14 +87,16 @@ function miniMeter(pct, focused, t) {
 export default class ModulorPane extends View {
   init() {
     this.hovered = false;
+    this.paneW = 560;
   }
 
-  button(id, icon, command, args, focused, t) {
+  button(id, icon, command, args, focused, t, tip) {
     return div()
       .id(id)
       .p(3)
       .cursor_pointer()
       .text_color(focused ? "#C9C3B6" : t.dim)
+      .when(Boolean(tip), (el) => el.tooltip(tip))
       .hover((s) => s.bg(focused ? "#32302B" : t.hover).text_color(focused ? "#FAF8F4" : t.foreground))
       .on_click((_e, cx) => {
         cx.stop_propagation();
@@ -119,9 +121,13 @@ export default class ModulorPane extends View {
     const info = tel?.terminals?.[sp.id] ?? null;
     const multiAcct = Object.keys(tel?.accounts ?? {}).length > 1;
 
+    const ultraCompact = this.paneW < 340;
+    const compact = Boolean(props()?.compact) || this.paneW < 520;
     const st = p.status;
     const isModPane = !p.terminal && Boolean(p.mod);
     const isFocused = Boolean(p.focused);
+    const isZoomed = Boolean(p.zoomed);
+    const canZoom = tabPanes.length > 1 || isZoomed;
 
     let bg = "#EFECE4";
     let borderCol = t.border;
@@ -159,7 +165,8 @@ export default class ModulorPane extends View {
     const rawCwdName =
       p.cwd && p.cwd !== home() ? p.cwd.replace(/\/+$/, "").split("/").pop() : "";
     const projLabel = !isModPane ? (info?.work_dir || rawCwdName || "") : "";
-    const projShort = projLabel.length > 16 ? projLabel.slice(0, 15) + "…" : projLabel;
+    const projMax = compact ? 12 : 16;
+    const projShort = projLabel.length > projMax ? projLabel.slice(0, projMax - 1) + "…" : projLabel;
     const projTip = p.branch ? `${projLabel} (${p.branch})` : projLabel;
     const conflicts = info?.conflicts ?? [];
     const conflictTip = conflicts
@@ -189,18 +196,30 @@ export default class ModulorPane extends View {
     return h_flex()
       .id(`m-pane-${paneId}`)
       .size_full()
-      .px(8)
-      .gap(7)
+      .px(compact ? 6 : 8)
+      .gap(compact ? 5 : 7)
       .items_center()
       .bg(bg)
       .border_b(1)
       .border_color(borderCol)
-      .text_size(11.5)
+      .text_size(compact ? 11 : 11.5)
       .on_hover((on, cx) => {
         this.hovered = on;
         cx.notify();
       })
-      .on_click(() => run("pane.focus", { pane: paneId }))
+      .on_size_change((sz, cx) => {
+        const w = Math.round((sz?.width ?? 0) / (Number(settings()?.zoom) || 1));
+        if (w > 60 && Math.abs(w - this.paneW) > 6) {
+          this.paneW = w;
+          cx.notify();
+        }
+      })
+      .on_click((e) => {
+        run("pane.focus", { pane: paneId });
+        if (e?.click_count === 2 && canZoom) {
+          run("pane.zoom", { pane: paneId });
+        }
+      })
       .child(
         div()
           .w(18)
@@ -222,7 +241,7 @@ export default class ModulorPane extends View {
           div()
             .flex_none()
             .px(5)
-            .h(18)
+            .h(compact ? 16 : 18)
             .flex()
             .items_center()
             .bg(isFocused ? "#302E2A" : mbBg)
@@ -237,33 +256,33 @@ export default class ModulorPane extends View {
         el.child(
           div()
             .flex_none()
-            .px(6)
-            .h(18)
+            .px(compact ? 5 : 6)
+            .h(compact ? 16 : 18)
             .flex()
             .items_center()
             .bg(t.blocked)
             .text_color("#FAF8F4")
             .font_family("Geist Mono")
-            .text_size(10)
+            .text_size(compact ? 9.5 : 10)
             .font_bold()
             .when(!isFocused, (b) => b.loop("opacity", { from: 0.62, to: 1, period: 1600 }))
-            .child("REVIEW"),
+            .child(compact ? "REV" : "REVIEW"),
         ),
       )
       .when(!isModPane && st === "done", (el) =>
         el.child(
           div()
             .flex_none()
-            .px(6)
-            .h(18)
+            .px(compact ? 5 : 6)
+            .h(compact ? 16 : 18)
             .flex()
             .items_center()
             .bg(t.done)
             .text_color("#FAF8F4")
             .font_family("Geist Mono")
-            .text_size(10)
+            .text_size(compact ? 9.5 : 10)
             .font_bold()
-            .child("UNREAD"),
+            .child(compact ? "NEW" : "UNREAD"),
         ),
       )
       .when(!isModPane && st === "working", (el) =>
@@ -271,15 +290,15 @@ export default class ModulorPane extends View {
           div()
             .flex_none()
             .px(5)
-            .h(18)
+            .h(compact ? 16 : 18)
             .flex()
             .items_center()
             .bg(t.working)
             .text_color("#FAF8F4")
             .font_family("Geist Mono")
-            .text_size(10)
+            .text_size(compact ? 9.5 : 10)
             .font_bold()
-            .child("WORK"),
+            .child(compact ? "WRK" : "WORK"),
         ),
       )
       .when(!isModPane && (st === "idle" || !st), (el) =>
@@ -287,7 +306,7 @@ export default class ModulorPane extends View {
           div()
             .flex_none()
             .px(5)
-            .h(18)
+            .h(compact ? 16 : 18)
             .flex()
             .items_center()
             .border(1)
@@ -295,7 +314,7 @@ export default class ModulorPane extends View {
             .text_color(subFg)
             .font_family("Geist Mono")
             .text_size(9.5)
-            .child("IDLE"),
+            .child(compact ? "IDL" : "IDLE"),
         ),
       )
       .when(conflicts.length > 0, (el) =>
@@ -326,7 +345,7 @@ export default class ModulorPane extends View {
           .text_color(fg)
           .child(label),
       )
-      .when(Boolean(projShort), (el) =>
+      .when(!ultraCompact && Boolean(projShort), (el) =>
         el.child(
           div()
             .id(`pane-proj-${paneId}`)
@@ -361,7 +380,7 @@ export default class ModulorPane extends View {
             .child(info.email.split("@")[0]),
         ),
       )
-      .when(mcpActs.length > 0, (el) =>
+      .when(!ultraCompact && mcpActs.length > 0, (el) =>
         el.child(
           div()
             .id(`pane-mcp-${paneId}`)
@@ -381,7 +400,7 @@ export default class ModulorPane extends View {
             .child(`MEM ${mcpActs.length}`),
         ),
       )
-      .when(Boolean(displayModel), (el) =>
+      .when(!ultraCompact && Boolean(displayModel), (el) =>
         el.child(
           div()
             .flex_none()
@@ -390,7 +409,7 @@ export default class ModulorPane extends View {
             .child(displayModel),
         ),
       )
-      .when(Boolean(ctxStr), (el) =>
+      .when(!ultraCompact && Boolean(ctxStr), (el) =>
         el.child(
           h_flex()
             .id(`pane-tok-${paneId}`)
@@ -398,16 +417,24 @@ export default class ModulorPane extends View {
             .gap(5)
             .items_center()
             .when(Boolean(tipText), (x) => x.tooltip(tipText))
-            .child(miniMeter(pct, isFocused, t))
+            .when(!compact, (x) => x.child(miniMeter(pct, isFocused, t)))
             .child(
               div()
                 .font_family("Geist Mono")
-                .text_size(10.5)
+                .text_size(compact ? 10 : 10.5)
                 .font_semibold()
                 .text_color(highCtx ? (isFocused ? "#F28B7D" : t.blocked) : fg)
-                .child(typeof pct === "number" ? `CTX ${ctxStr} ${Math.round(pct)}%` : `CTX ${ctxStr}`),
+                .child(
+                  compact
+                    ? highCtx
+                      ? `${ctxStr} ${Math.round(pct)}%`
+                      : `CTX ${ctxStr}`
+                    : typeof pct === "number"
+                      ? `CTX ${ctxStr} ${Math.round(pct)}%`
+                      : `CTX ${ctxStr}`,
+                ),
             )
-            .when(Boolean(outStr), (x) =>
+            .when(!compact && Boolean(outStr), (x) =>
               x.child(
                 div()
                   .font_family("Geist Mono")
@@ -418,11 +445,49 @@ export default class ModulorPane extends View {
             ),
         ),
       )
+      .when(isZoomed, (el) =>
+        el.child(
+          h_flex()
+            .id(`mp-unzoom-${paneId}`)
+            .h(18)
+            .px(5)
+            .gap(3)
+            .flex_none()
+            .items_center()
+            .bg(isFocused ? "#FAF8F4" : "#191816")
+            .text_color(isFocused ? "#191816" : "#FAF8F4")
+            .font_family("Geist Mono")
+            .text_size(9)
+            .font_bold()
+            .cursor_pointer()
+            .tooltip("Restore all panels (Cmd+Shift+Enter · Double-click header)")
+            .hover((s) => s.bg(t.done).text_color("#FAF8F4"))
+            .on_click((_e, cx) => {
+              cx.stop_propagation();
+              run("pane.zoom", { pane: paneId });
+            })
+            .child(svg("mods/modulor-bar/icons/unzoom.svg").size(11))
+            .child("GRID"),
+        ),
+      )
+      .when(!isZoomed && tabPanes.length > 1 && (this.hovered || isFocused), (el) =>
+        el.child(
+          this.button(
+            `mp-z-${paneId}`,
+            "zoom",
+            "pane.zoom",
+            { pane: paneId },
+            isFocused,
+            t,
+            "Expand / Zoom panel (Cmd+Shift+Enter · Double-click header)",
+          ),
+        ),
+      )
       .when(this.hovered, (el) =>
         el
-          .child(this.button(`mp-r-${paneId}`, "split-right", "pane.split", { direction: "right", pane: paneId }, isFocused, t))
-          .child(this.button(`mp-d-${paneId}`, "split-down", "pane.split", { direction: "down", pane: paneId }, isFocused, t))
-          .child(this.button(`mp-x-${paneId}`, "close", "pane.close", { pane: paneId }, isFocused, t)),
+          .child(this.button(`mp-r-${paneId}`, "split-right", "pane.split", { direction: "right", pane: paneId }, isFocused, t, "Split right"))
+          .child(this.button(`mp-d-${paneId}`, "split-down", "pane.split", { direction: "down", pane: paneId }, isFocused, t, "Split down"))
+          .child(this.button(`mp-x-${paneId}`, "close", "pane.close", { pane: paneId }, isFocused, t, "Close pane")),
       );
   }
 }

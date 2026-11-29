@@ -7,6 +7,8 @@ import {
   layout,
   theme,
   shared,
+  setShared,
+  settings,
   window,
   props,
   run,
@@ -95,6 +97,7 @@ export default class ModulorStrip extends View {
     this.scroll = ScrollHandle.new();
     this.pressed = null;
     this.tiling = false;
+    this.stripW = 1200;
     if (checking()) return;
   }
 
@@ -393,9 +396,9 @@ export default class ModulorStrip extends View {
       .child(
         toolBtn(
           "fs-27",
-          "27\"",
-          () => run("layout.switch", { name: "modulor-27" }),
-          "Switch to 27-inch all-panels wall (Cmd+Shift+0)",
+          "FULL",
+          () => run("layout.switch", { name: "modulor" }),
+          "Switch to full Modulor layout",
         ),
       );
   }
@@ -405,6 +408,9 @@ export default class ModulorStrip extends View {
     if (props()?.popup === "spaces") return this.renderSpacesPopup(t);
     if (props()?.mode === "focus-strip") return this.renderFocusStrip(t);
 
+    const compact = Boolean(props()?.compact) || this.stripW < 1140;
+    const ultra = this.stripW < 780;
+    const w = window();
     const space = spaces().find((s) => s.active);
     const tabs = space?.tabs ?? [];
     const activeTab = tabs.find((tb) => tb.active);
@@ -426,30 +432,39 @@ export default class ModulorStrip extends View {
     const swarmNode = findNode(root, "deck-swarm");
     const gitNode = findNode(root, "deck-git");
     const sidebar = findNode(root, "sidebar");
+    const leftPad =
+      w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && (!sidebar || sidebar.hidden)
+        ? Math.max(76, (root?.traffic_lights?.[0] ?? 14) + 64)
+        : 0;
+    const btnH = compact ? 22 : 24;
+    const defSideW = shared("modulor.winTier") === "laptop" ? 212 : 272;
+    const defPnlW = shared("modulor.winTier") === "laptop" ? 256 : 336;
 
     const toggleBlockBtn = (id, node, label, inPanel) => {
-      const on = Boolean(node && !node.hidden && (!inPanel || (panel && !panel.hidden)));
+      const panelExpanded = !inPanel || (panel && !panel.hidden && (panel.size?.px ?? defPnlW) >= 150);
+      const on = Boolean(node && !node.hidden && panelExpanded);
       return h_flex()
         .id(`ms-tgl-${id}`)
-        .h(24)
-        .px(8)
+        .h(btnH)
+        .px(compact ? 6 : 8)
         .flex_none()
         .items_center()
         .border(1)
         .border_color(on ? t.foreground : t.border)
         .bg(on ? t.foreground : t.surface)
-        .text_size(10.5)
+        .text_size(compact ? 10 : 10.5)
         .font_medium()
         .text_color(on ? t.background : t.foreground)
         .cursor_pointer()
         .hover((s) => s.bg(on ? t.foreground : t.hover))
         .on_mouse_down("left", stop)
         .on_click(() => {
-          if (inPanel && panel?.hidden) {
-            run("layout.show", { id: "panel" });
+          if (inPanel && (panel?.hidden || (panel?.size?.px ?? defPnlW) < 150)) {
+            if (panel?.hidden) run("layout.show", { id: "panel" });
+            run("layout.resize", { id: "panel", px: Math.max(210, shared("modulor.panelWidth") ?? defPnlW) });
             run("layout.show", { id });
-          } else if (id === "sidebar-quota" && (sidebar?.size?.px ?? 272) < 160) {
-            run("layout.resize", { id: "sidebar", px: 272 });
+          } else if (id === "sidebar-quota" && (sidebar?.size?.px ?? defSideW) < 160) {
+            run("layout.resize", { id: "sidebar", px: defSideW });
             run("layout.show", { id: "sidebar-quota" });
             run("layout.show", { id: "sidebar-spaces" });
           } else {
@@ -467,15 +482,15 @@ export default class ModulorStrip extends View {
       return h_flex()
         .id(`mtab-${tb.id}`)
         .h_full()
-        .px(11)
-        .gap(7)
+        .px(compact ? 8 : 11)
+        .gap(compact ? 5 : 7)
         .flex_none()
         .items_center()
         .bg(isAct ? t.background : t.chrome)
         .border_r(1)
         .border_color(t.border)
         .when(isAct, (el) => el.border_t(2).border_color(t.foreground))
-        .text_size(12)
+        .text_size(compact ? 11.5 : 12)
         .text_color(isAct ? t.foreground : t.muted)
         .cursor_pointer()
         .hover((s) => s.bg(isAct ? t.background : t.hover))
@@ -505,7 +520,7 @@ export default class ModulorStrip extends View {
         .when(tb.status === "working", (el) =>
           el.child(div().w(6).h(6).flex_none().bg(t.working)),
         )
-        .child(div().max_w(160).truncate().font_medium().child(title))
+        .child(div().max_w(compact ? 124 : 160).truncate().font_medium().child(title))
         .when(tPanes.length > 1, (el) =>
           el.child(div().font_family("Geist Mono").text_size(10).text_color(t.dim).child(`${tPanes.length}P`)),
         )
@@ -527,14 +542,23 @@ export default class ModulorStrip extends View {
     });
 
     return h_flex()
+      .id("modulor-strip")
       .size_full()
       .min_w(0)
-      .pr(8)
-      .gap(6)
+      .pl(leftPad)
+      .pr(compact ? 6 : 8)
+      .gap(compact ? 4 : 6)
       .items_center()
       .bg(t.chrome)
       .border_b(1)
       .border_color(t.border)
+      .on_size_change((sz, cx) => {
+        const wPx = Math.round((sz?.width ?? 0) / (Number(settings()?.zoom) || 1));
+        if (wPx > 100 && Math.abs(wPx - this.stripW) > 6) {
+          this.stripW = wPx;
+          cx.notify();
+        }
+      })
       .on_mouse_up("left", () => {
         this.pressed = null;
       })
@@ -559,53 +583,53 @@ export default class ModulorStrip extends View {
         el.child(
           h_flex()
             .id("ms-unzoom")
-            .h(24)
-            .px(8)
+            .h(btnH)
+            .px(compact ? 6 : 8)
             .flex_none()
             .items_center()
             .bg(t.blocked)
             .text_color("#FAF8F4")
             .font_family("Geist Mono")
-            .text_size(10)
+            .text_size(compact ? 9.5 : 10)
             .font_bold()
             .cursor_pointer()
             .on_mouse_down("left", stop)
             .on_click(() => run("pane.zoom"))
-            .child("SHOW ALL PANELS"),
+            .child(compact ? "GRID" : "SHOW ALL PANELS"),
         ),
       )
       .when(hiddenAgents.length > 0, (el) =>
         el.child(
           h_flex()
             .id("ms-tile-all")
-            .h(24)
-            .px(8)
+            .h(btnH)
+            .px(compact ? 6 : 8)
             .flex_none()
             .items_center()
             .bg(t.done)
             .text_color("#FAF8F4")
             .font_family("Geist Mono")
-            .text_size(10)
+            .text_size(compact ? 9.5 : 10)
             .font_bold()
             .cursor_pointer()
             .tooltip("Bring agents from background tabs onto this grid")
             .on_mouse_down("left", stop)
             .on_click((_e, cx) => this.tileHiddenAgents(hiddenAgents, activeTabPanes.length, cx))
-            .child(`TILE ALL (${spaceAgents.length})`),
+            .child(compact ? `TILE ${spaceAgents.length}` : `TILE ALL (${spaceAgents.length})`),
         ),
       )
       .when(isBlankShellTab, (el) =>
         el.child(
           h_flex()
             .id("ms-compose-here")
-            .h(24)
-            .px(8)
+            .h(btnH)
+            .px(compact ? 6 : 8)
             .flex_none()
             .items_center()
             .bg("#191816")
             .text_color("#FAF8F4")
             .font_family("Geist Mono")
-            .text_size(10)
+            .text_size(compact ? 9.5 : 10)
             .font_bold()
             .cursor_pointer()
             .tooltip(`Convert this blank shell into ${boardLbl} multi-agent grid`)
@@ -618,14 +642,14 @@ export default class ModulorStrip extends View {
       .child(
         h_flex()
           .id("ms-planche")
-          .h(24)
-          .px(7)
+          .h(btnH)
+          .px(compact ? 6 : 7)
           .flex_none()
           .items_center()
           .border(1)
           .border_color(t.border)
           .bg(t.surface)
-          .text_size(10.5)
+          .text_size(compact ? 10 : 10.5)
           .font_medium()
           .text_color(t.foreground)
           .cursor_pointer()
@@ -638,14 +662,14 @@ export default class ModulorStrip extends View {
       .child(
         h_flex()
           .id("ms-blueprints")
-          .h(24)
-          .px(7)
+          .h(btnH)
+          .px(compact ? 6 : 7)
           .flex_none()
           .items_center()
           .border(1)
           .border_color(t.border)
           .bg(t.surface)
-          .text_size(10.5)
+          .text_size(compact ? 10 : 10.5)
           .font_medium()
           .text_color(t.foreground)
           .cursor_pointer()
@@ -653,20 +677,20 @@ export default class ModulorStrip extends View {
           .hover((s) => s.bg(t.hover))
           .on_mouse_down("left", stop)
           .on_click(() => run("modulor-bar.blueprints"))
-          .child("Blueprints"),
+          .child(compact ? "BP" : "Blueprints"),
       )
       .child(
         h_flex()
           .id("ms-new-board")
-          .h(24)
-          .px(8)
+          .h(btnH)
+          .px(compact ? 6 : 8)
           .gap(4)
           .flex_none()
           .items_center()
           .border(1)
           .border_color(t.foreground)
           .bg("#191816")
-          .text_size(10.5)
+          .text_size(compact ? 10 : 10.5)
           .font_semibold()
           .text_color("#FAF8F4")
           .cursor_pointer()
@@ -680,15 +704,15 @@ export default class ModulorStrip extends View {
       .child(
         h_flex()
           .id("ms-split-agy")
-          .h(24)
-          .px(8)
+          .h(btnH)
+          .px(compact ? 6 : 8)
           .gap(4)
           .flex_none()
           .items_center()
           .border(1)
           .border_color(t.foreground)
           .bg(t.surface)
-          .text_size(10.5)
+          .text_size(compact ? 10 : 10.5)
           .font_semibold()
           .text_color(t.foreground)
           .cursor_pointer()
@@ -703,19 +727,19 @@ export default class ModulorStrip extends View {
             }
           })
           .child(svg("mods/modulor-bar/icons/plus.svg").size(10))
-          .child("Panel"),
+          .child(compact ? "Split" : "Panel"),
       )
       .child(
         h_flex()
           .id("ms-new-tab")
-          .h(24)
-          .px(7)
+          .h(btnH)
+          .px(compact ? 6 : 7)
           .flex_none()
           .items_center()
           .border(1)
           .border_color(t.border)
           .bg(t.surface)
-          .text_size(10.5)
+          .text_size(compact ? 10 : 10.5)
           .text_color(t.muted)
           .cursor_pointer()
           .tooltip(`Left-click: New ${agentArgv[0]} tab · Right-click: All programs`)
@@ -726,11 +750,45 @@ export default class ModulorStrip extends View {
             cx.stop_propagation();
             openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 });
           })
-          .child("+ Tab"),
+          .child(compact ? "+Tab" : "+ Tab"),
       )
-      .child(toggleBlockBtn("sidebar-quota", quotaNode, "Quota", false))
-      .child(toggleBlockBtn("deck-memory", memNode, "Memory", true))
-      .when(Boolean(swarmNode), (el) => el.child(toggleBlockBtn("deck-swarm", swarmNode, "Swarm", true)))
-      .child(toggleBlockBtn("deck-git", gitNode, "Git", true));
+      .when(!ultra, (el) =>
+        el
+          .child(toggleBlockBtn("sidebar-quota", quotaNode, compact ? "Qta" : "Quota", false))
+          .child(toggleBlockBtn("deck-memory", memNode, compact ? "Mem" : "Memory", true))
+          .when(Boolean(swarmNode), (x) => x.child(toggleBlockBtn("deck-swarm", swarmNode, compact ? "Swm" : "Swarm", true)))
+          .child(toggleBlockBtn("deck-git", gitNode, "Git", true)),
+      )
+      .when(Boolean(panel), (el) => {
+        const panelOn = !panel.hidden && (panel.size?.px ?? defPnlW) >= 150;
+        return el.child(
+          h_flex()
+            .id("ms-tgl-panel")
+            .h(btnH)
+            .px(5)
+            .flex_none()
+            .items_center()
+            .border(1)
+            .border_color(panelOn ? t.foreground : t.border)
+            .bg(panelOn ? t.foreground : t.surface)
+            .text_color(panelOn ? t.background : t.foreground)
+            .cursor_pointer()
+            .tooltip("Toggle Right Deck Mini / Expanded")
+            .hover((s) => s.bg(panelOn ? t.foreground : t.hover))
+            .on_mouse_down("left", stop)
+            .on_click(() => {
+              if (panel.hidden) {
+                run("layout.show", { id: "panel" });
+                run("layout.resize", { id: "panel", px: Math.max(210, shared("modulor.panelWidth") ?? defPnlW) });
+              } else if ((panel.size?.px ?? defPnlW) < 150) {
+                run("layout.resize", { id: "panel", px: Math.max(210, shared("modulor.panelWidth") ?? defPnlW) });
+              } else {
+                setShared("modulor.panelWidth", panel.size?.px ?? defPnlW);
+                run("layout.resize", { id: "panel", px: 68 });
+              }
+            })
+            .child(svg("mods/modulor-bar/icons/panel-right.svg").size(12)),
+        );
+      });
   }
 }

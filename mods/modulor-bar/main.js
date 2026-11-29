@@ -21,6 +21,8 @@ import {
   playSound,
   setWindowTitle,
   nextCommand,
+  settings,
+  window,
 } from "herdr";
 import { evaluateAlerts } from "./alerts.js";
 import { resolvePreset, spawnBlueprint } from "./spawner.js";
@@ -159,6 +161,7 @@ export default class ModulorBar extends View {
     this.lastWinTitle = null;
     this.spawning = false;
     this.tick = 0;
+    this.workW = 0;
 
     cx.spawn(async (cx) => {
       const p = `${appHome().replace(/\\/g, "/")}/mods/modulor-bar/probe.py`;
@@ -315,9 +318,10 @@ export default class ModulorBar extends View {
   }
 
   async pollAll() {
-    if (!this.probeSrc) {
+    if (!this.probeSrc || this.tick % 10 === 0) {
       const p = `${appHome().replace(/\\/g, "/")}/mods/modulor-bar/probe.py`;
-      this.probeSrc = await readTextFile(p).catch(() => null);
+      const fresh = await readTextFile(p).catch(() => null);
+      if (fresh) this.probeSrc = fresh;
       if (!this.probeSrc) return;
     }
     const sp = spaces();
@@ -541,11 +545,53 @@ export default class ModulorBar extends View {
       );
   }
 
+  onWorkResize(sz, cx) {
+    if (checking() || !sz?.width || sz.width < 100) return;
+    const z = Number(settings()?.zoom) || 1;
+    const workW = Math.round(sz.width / z);
+    if (Math.abs(workW - this.workW) > 4) {
+      this.workW = workW;
+      cx.notify();
+    }
+    const root = layout();
+    const sb = findNode(root, "sidebar");
+    const pnl = findNode(root, "panel");
+    const sbW = sb && !sb.hidden ? (sb.size?.px ?? 0) : 0;
+    const winW = workW + sbW + (sbW > 0 ? 1 : 0);
+    const prevTier = shared("modulor.winTier") ?? null;
+    let nextTier;
+    if (prevTier === "mini") {
+      nextTier = winW < 1200 ? "mini" : winW >= 1720 ? "wide" : "laptop";
+    } else if (prevTier === "wide") {
+      nextTier = winW >= 1680 ? "wide" : winW < 1160 ? "mini" : "laptop";
+    } else {
+      nextTier = winW < 1160 ? "mini" : winW >= 1720 ? "wide" : "laptop";
+    }
+    if (nextTier !== prevTier) {
+      setShared("modulor.winTier", nextTier);
+      if (nextTier === "mini") {
+        if (sb?.hidden) run("layout.show", { id: "sidebar" });
+        if (pnl?.hidden) run("layout.show", { id: "panel" });
+        run("layout.hide", { id: "sidebar-quota" });
+        run("layout.hide", { id: "sidebar-spaces" });
+        run("layout.resize", { id: "sidebar", px: window()?.platform === "macos" ? 78 : 56 });
+        run("layout.resize", { id: "panel", px: 68 });
+      } else {
+        const targetSb = nextTier === "laptop" ? 212 : 272;
+        const targetPnl = nextTier === "laptop" ? 256 : 336;
+        run("layout.show", { id: "sidebar-quota" });
+        run("layout.show", { id: "sidebar-spaces" });
+        if (sb && !sb.hidden) run("layout.resize", { id: "sidebar", px: targetSb });
+        if (pnl && !pnl.hidden) run("layout.resize", { id: "panel", px: targetPnl });
+      }
+    }
+  }
+
   render() {
     const t = theme();
     if (props()?.popup === "quota") return this.renderQuotaPopup(t);
 
-    const compact = Boolean(props()?.compact);
+    const compact = Boolean(props()?.compact) || (this.workW > 0 && this.workW < 920);
     const store = shared(KEY_TELEMETRY) ?? {};
     const activeSpace = spaces().find((s) => s.active);
     const mk = activeSpace?.machine ?? "__local__";
@@ -595,8 +641,10 @@ export default class ModulorBar extends View {
       }
     }
 
-    const panelNode = findNode(layout(), "panel");
-    const showMemPill = compact || !panelNode || panelNode.hidden;
+    const rootLayout = layout();
+    const sidebarNode = findNode(rootLayout, "sidebar");
+    const panelNode = findNode(rootLayout, "panel");
+    const showMemPill = !panelNode || panelNode.hidden;
     const topAct = (tel.memory?.activations ?? [])[0];
     const todayUsd = tel.usage?.today?.est_usd;
     const logSources = Array.isArray(shared("modulor.logs")) ? shared("modulor.logs").length : 0;
@@ -617,7 +665,8 @@ export default class ModulorBar extends View {
       .border_color(t.border)
       .text_size(11.5)
       .text_color(t.muted)
-      .when(compact, (el) => {
+      .on_size_change((sz, cx) => this.onWorkResize(sz, cx))
+      .when(!sidebarNode || sidebarNode.hidden, (el) => {
         const urgent = blockedCount + doneCount;
         return el.child(
           div()

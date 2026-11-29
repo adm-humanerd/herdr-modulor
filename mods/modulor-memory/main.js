@@ -6,6 +6,8 @@ import {
   focused,
   theme,
   shared,
+  setShared,
+  layout,
   props,
   run,
   openOverlay,
@@ -16,6 +18,29 @@ import {
 } from "herdr";
 
 const KEY_TELEMETRY = "modulor.telemetry";
+
+function findNode(node, id) {
+  if (!node) return null;
+  if (node.id === id) return node;
+  for (const ch of node.children ?? []) {
+    const f = findNode(ch, id);
+    if (f) return f;
+  }
+  return null;
+}
+
+function togglePanelMini() {
+  const pnl = findNode(layout(), "panel");
+  const curW = pnl?.size?.px ?? 336;
+  const defW = shared("modulor.winTier") === "laptop" ? 256 : 336;
+  if (pnl?.hidden) run("layout.show", { id: "panel" });
+  if (curW < 150) {
+    run("layout.resize", { id: "panel", px: Math.max(210, shared("modulor.panelWidth") ?? defW) });
+  } else {
+    setShared("modulor.panelWidth", curW);
+    run("layout.resize", { id: "panel", px: 68 });
+  }
+}
 
 function splitAddr(addr) {
   if (!addr) return { machine: "__local__", id: "" };
@@ -162,7 +187,8 @@ function computeGraphLayout(graph, width, height) {
   const nCols = tiers.length;
   const xFracByCol =
     nCols === 1 ? [0.5] : nCols === 2 ? [0.22, 0.78] : nCols === 3 ? [0.17, 0.5, 0.83] : [0.12, 0.37, 0.63, 0.88];
-  const maxBoxW = nCols >= 4 ? 76 : 98;
+  const colSpan = Math.floor(width / Math.max(1, nCols));
+  const maxBoxW = Math.min(nCols >= 4 ? 76 : 98, Math.max(52, colSpan - 10));
 
   const posMap = {};
   const laidNodes = [];
@@ -275,7 +301,8 @@ export default class ModulorMemory extends View {
   }
 
   renderGraph(graph, t, cx) {
-    const H = 140;
+    const panelW = findNode(layout(), "panel")?.size?.px ?? 336;
+    const H = !props()?.overlay && panelW < 290 ? 116 : 140;
     const W = Math.max(220, this.graphW || 336);
     const { nodes, edges } = computeGraphLayout(graph, W, H);
     if (!nodes.length) {
@@ -1052,6 +1079,96 @@ export default class ModulorMemory extends View {
       );
   }
 
+  renderMini(focusCtx, busy, t) {
+    const term = focusCtx.term;
+    const callsN = (term?.live_calls ?? []).length;
+    const filesN = (term?.working_files ?? []).length;
+    const memN = (term?.ctx_memories ?? []).length;
+    const tid = term?.terminal || "—";
+
+    const pill = (id, label, bg, fg, bcol, pulse) =>
+      div()
+        .id(id)
+        .w_full()
+        .h(20)
+        .px(4)
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(bg)
+        .border(1)
+        .border_color(bcol || bg)
+        .font_family("Geist Mono")
+        .text_size(9)
+        .font_bold()
+        .text_color(fg)
+        .when(Boolean(pulse), (el) => el.loop("opacity", { from: 0.45, to: 1, period: 900 }))
+        .child(label);
+
+    return v_flex()
+      .id("modulor-memory-mini")
+      .size_full()
+      .min_h(0)
+      .bg(t.chrome)
+      .text_color(t.foreground)
+      .child(
+        h_flex()
+          .h(24)
+          .px(6)
+          .flex_none()
+          .items_center()
+          .justify_between()
+          .bg(t.raised)
+          .border_b(1)
+          .border_color(t.border)
+          .child(div().font_family("Geist Mono").text_size(9.5).font_bold().child("MEM"))
+          .child(
+            div()
+              .id("mm-mini-exp")
+              .p(2)
+              .cursor_pointer()
+              .text_color(t.muted)
+              .tooltip("Expand Right Deck")
+              .hover((s) => s.bg(t.hover).text_color(t.foreground))
+              .on_click(togglePanelMini)
+              .child(svg("mods/modulor-bar/icons/panel-right.svg").size(12)),
+          ),
+      )
+      .child(
+        v_flex()
+          .id("mm-mini-body")
+          .flex_1()
+          .min_h(0)
+          .p(5)
+          .gap(4)
+          .cursor_pointer()
+          .tooltip("Click to open Inspector popup")
+          .hover((s) => s.bg(t.hover))
+          .on_click(() =>
+            openOverlay({
+              mod: "modulor-memory",
+              kind: "popup",
+              width: 380,
+              height: 520,
+              props: { popup: true },
+            }),
+          )
+          .child(pill("mm-m-tid", tid, "#191816", "#FAF8F4", "#191816", false))
+          .child(
+            pill(
+              "mm-m-op",
+              busy ? "RUN" : `${callsN} OP`,
+              busy ? t.blocked : t.surface,
+              busy ? "#FAF8F4" : t.foreground,
+              busy ? t.blocked : t.border,
+              busy,
+            ),
+          )
+          .child(pill("mm-m-fl", `${filesN} FL`, t.surface, t.muted, t.border, false))
+          .child(pill("mm-m-ctx", `${memN} CTX`, t.surface, t.done, t.border, false)),
+      );
+  }
+
   render(cx) {
     const t = theme();
     const tel = shared(KEY_TELEMETRY) ?? {};
@@ -1059,6 +1176,10 @@ export default class ModulorMemory extends View {
     const isFocusMode = this.mode === "focused";
     const busy = Boolean(isFocusMode && focusCtx.term?.agent_busy);
     const isOverlay = Boolean(props()?.overlay);
+    const panelW = isOverlay ? 360 : (findNode(layout(), "panel")?.size?.px ?? 336);
+    if (!isOverlay && panelW < 150) {
+      return this.renderMini(focusCtx, busy, t);
+    }
 
     return v_flex()
       .id("modulor-memory")
@@ -1143,6 +1264,19 @@ export default class ModulorMemory extends View {
                     cx.notify();
                   })
                   .child("GLOBAL"),
+              )
+              .when(!isOverlay, (el) =>
+                el.child(
+                  div()
+                    .id("mm-mini-col")
+                    .p(2)
+                    .cursor_pointer()
+                    .text_color(t.muted)
+                    .tooltip("Mini Right Deck")
+                    .hover((s) => s.bg(t.hover).text_color(t.foreground))
+                    .on_click(togglePanelMini)
+                    .child(svg("mods/modulor-bar/icons/panel-right.svg").size(12)),
+                ),
               )
               .when(isOverlay, (el) =>
                 el.child(

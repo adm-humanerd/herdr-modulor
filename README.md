@@ -1,24 +1,32 @@
-# Modulor — Warm Light Multi-Agent Command Wall for Herdr
+# Modulor — Auto-Responsive Light Multi-Agent Command Wall for Herdr
 
 **Modulor** is a calm, **light-only** workspace layout, multi-agent board composer, and 12-mod telemetry suite for [Herdr App](https://herdr.dev), inspired by Le Corbusier's *Le Modulor* proportion grid and *Polychromie Architecturale*.
 
 Instead of hiding parallel coding sessions behind dark tabs or nested modals, Modulor puts **3–6+ live coding agents**—whether one CLI running across multiple repos or a mixed squad of `claude`, `codex`, `agy`, `gemini`, `opencode`, and `pi`—onto a crisp mineral-paper grid (`#FAF8F4` / `#F1EDE4` / `#E8E2D5`). Most of the screen stays quiet monochrome so **color only appears when an action matters**: Vermilion (`#B83221`) for input needed or file conflicts, Ultramarine (`#1B4F79`) for finished turns waiting to be read, and Ochre (`#8A5A0A`) for active work.
 
-![Modulor 27-inch Multi-Agent Command Wall](preview.png)
+![Modulor Multi-Agent Command Wall](preview.png)
 
 ---
 
-## At a Glance: What's Where
+## At a Glance: One Auto-Responsive Layout (`modulor`)
 
-On a desktop display (**`modulor-27`**), the screen divides cleanly into five functional zones. On a laptop or SSH screen (**`modulor-13`**), press `Cmd+Shift+9` to collapse everything into a compact top agent strip over one full-bleed terminal while keeping popups one keystroke away.
+Modulor ships as a **single responsive layout** (`layouts/modulor.json`) that automatically scales its proportions to your window width—from a 27-inch desktop monitor down to a 13-inch MacBook Air or a narrow half-screen split—with **no manual layout switching needed**:
+
+| Window Tier | Left Control Column | Right Live Inspector | Behavior |
+| --- | --- | --- | --- |
+| **Wide (`≥ 1720px`)** | `272px` | `336px` | Full 3-column command wall with full labels, inline meters, and `140px` Memory Graph |
+| **Laptop (`1160–1719px`)** | `212px` | `256px` | Compact 3-column grid with concise strip labels (`BP`, `Split`, `+Tab`, `Qta`, `Mem`, `Swm`, `Git`) and `116px` Memory Graph |
+| **Mini (`< 1160px`)** | `78px` Mini Rail | `68px` Mini Deck | **Non-hiding Mini HUD**: numbered status rail + `G %` / `SP` footer pills on the left, and live `MEM` / `SWM` / `GIT` status tiles on the right (click any tile to open its full popup) |
+
+Individual **pane headers** also adapt dynamically to each pane's own width (`< 520px` compact badges, `< 340px` ultra-compact title + zoom control), and every multi-pane tab supports **1-click or double-click Zoom** (`zoom` icon or double-clicking a pane header) to expand a single terminal full-width and return to the grid (`GRID` pill / `Cmd+Shift+Enter`).
 
 | Zone | What You See & Do There |
 | --- | --- |
-| **Left Control Column** (`272px`, collapsible to a `78px` numbered rail) | **Review Queue** (sorted `REV` → `NEW` → `WRK` → `IDL`, `[project]` tag, `!CNF` conflict mark), **Quota & Token Load** (multi-account quota bars, burn-rate ETA, 16-bar sparklines, per-pane context load), and **Spaces** (projects, git branch, `SSH` host badges). |
-| **Top Board Strip** (`36px`) | Clickable tabs, automatic recovery helpers (`SHOW ALL PANELS` if zoomed, `TILE ALL` if floating, `Compose Quad` on a single empty shell), quick launchers (**`Planche`**, **`Blueprints`**, **`+ Quad`**, **`+ Panel`**, **`+ Tab`**), and right-column deck toggles (**`Quota`**, **`Memory`**, **`Swarm`**, **`Git`**). |
-| **Center Command Wall** | Tiled `1px`-bordered agent panes (bordered `2px` carbon black `#191816` when focused). Every pane header stays visible (`28px`) with pane `#`, status badge, pulsing **`CONFLICT`** warning if two agents collide on edits, `[project]` folder pill, `MEM n` activity pill, harness/model tag, context/output meter, and hover split/close buttons. |
-| **Right Live Inspector** (`336px`, toggle with `Cmd+Shift+M`) | Three stacked live decks: **Inspector** (`FOCUSED`/`GLOBAL`, skills, clickable artifacts & files, `#keywords`, `LIVE CALLS`, 2D `MEMORY GRAPH`, contextual project docs), **Swarm & Subagents** (`invoke_subagent`/`swarm` tree + child terminals), and **Workspace Git** (status/diff for the active agent's inferred repo). |
-| **Bottom Telemetry Bar** (`28px`) | Active account tag, compact 4-cell quota meters (click or `Cmd+Alt+Q` for the full ledger), clickable `REVIEW N` / `UNREAD N` counters, live `CTX · OUT` sum, **`≈$X.XX`** 7-day API-equivalent ledger (`Cmd+Alt+C`), **`LOG`** folder log watcher (`Cmd+Alt+L`), and **`LOCAL` / `SSH`** indicator. |
+| **Left Control Column** (`272px` / `212px` / `78px` Mini Rail) | **Review Queue** (sorted `REV` → `NEW` → `WRK` → `IDL`, `[project]` tag, `!CNF` conflict mark), **Quota & Token Load** (multi-account quota bars, burn-rate ETA, 16-bar sparklines, per-pane context load), and **Spaces** (projects, git branch, `SSH` host badges). When collapsed (`78px`), bottom `G %` and `SP` pills open Quota and Spaces popups in one click. |
+| **Top Board Strip** (`34px`) | Clickable tabs, automatic recovery helpers (`SHOW ALL PANELS` / `GRID` if zoomed, `TILE ALL` if floating, `Compose Quad` on a single empty shell), quick launchers (**`Planche`**, **`Blueprints`**, **`+ Quad`**, **`+ Panel`**, **`+ Tab`**), right-column deck toggles (**`Quota`**, **`Memory`**, **`Swarm`**, **`Git`**), and a right-edge **Mini / Expanded Deck** toggle icon. |
+| **Center Command Wall** | Tiled `1px`-bordered agent panes (bordered `2px` carbon black `#191816` when focused). Every pane header (`26px`) shows pane `#`, status badge, pulsing **`CONFLICT`** warning on edit collisions, `[project]` folder pill, `MEM n` activity pill, harness/model tag, context/output meter, **1-click Zoom / `GRID` restore**, and hover split/close buttons. |
+| **Right Live Inspector** (`336px` / `256px` / `68px` Mini Deck) | Three stacked live decks: **Inspector** (`FOCUSED`/`GLOBAL`, skills, clickable artifacts & files, `#keywords`, `LIVE CALLS`, 2D `MEMORY GRAPH`, contextual project docs), **Swarm & Subagents** (persistent per-session `invoke_subagent`/`swarm` tree + child terminals), and **Workspace Git** (status/diff for the active agent's inferred workspace, or `<folder> · no git` when no git repo is present). |
+| **Bottom Telemetry Bar** (`26px`) | Active account tag, compact 4-cell quota meters (click or `Cmd+Alt+Q` for the full ledger), clickable `REVIEW N` / `UNREAD N` counters, live `CTX · OUT` sum, **`≈$X.XX`** 7-day API-equivalent ledger (`Cmd+Alt+C`), **`LOG`** folder log watcher (`Cmd+Alt+L`), and **`LOCAL` / `SSH`** indicator. `QUEUE` and `MEM` pills appear automatically whenever their sidebars are hidden. |
 
 ---
 
@@ -32,12 +40,12 @@ In Herdr, paste this prompt into any agent pane:
 Read ~/.config/herdr-app/AGENTS.md, then add this layout: herdr.dev/layouts/adm-humanerd/herdr-modulor
 ```
 
-Your existing layouts stay untouched; you can switch back to Herdr's default layout anytime with `Ctrl+Shift+L`, or delete the `modulor-*` files to uninstall cleanly.
+Your existing layouts stay untouched; you can switch back to Herdr's default layout anytime with `Ctrl+Shift+L`, or delete the `modulor*` files to uninstall cleanly.
 
 ### Option B — Manual Install
 
 1. Copy these files from this repository into `~/.config/herdr-app/`:
-   - `layouts/modulor-27.json` (+ `.svg`) and `layouts/modulor-13.json` (+ `.svg`) → `~/.config/herdr-app/layouts/`
+   - `layouts/modulor.json` (+ `.svg`) → `~/.config/herdr-app/layouts/`
    - `themes/corbusier-light.json` → `~/.config/herdr-app/themes/`
    - `mods/modulor-*` (all 12 folders) → `~/.config/herdr-app/mods/`
    - Merge `keys.json` shortcuts into `~/.config/herdr-app/keys.json` (note the **dot syntax** `"modulor-bar.<command>"`).
@@ -49,7 +57,7 @@ Your existing layouts stay untouched; you can switch back to Herdr's default lay
      "minimum_contrast": 4.2
    }
    ```
-3. Run `herdr-app status` or ask your agent to verify each mod with `herdr-app check` and switch to `modulor-27`.
+3. Run `herdr-app status` or ask your agent to verify each mod with `herdr-app check` and switch to `modulor`.
 
 ---
 
@@ -75,9 +83,10 @@ Press `Cmd+Alt+P` (or click **`Planche`**) to open Modulor's dedicated command d
 - Press **`Cmd+Alt+R`** anytime to jump directly to the next `REVIEW` (blocked) or `UNREAD` (done) pane, in exact top-to-bottom visual order of `Review Queue`.
 - Whenever two agents concurrently edit the **same file** or modify the **same non-worktree repository checkout**, Modulor flashes **`CONFLICT`** in red on those pane headers and **`!CNF`** in `Review Queue`.
 
-### 5. Switch Seamlessly Between 27" Monitor & 13" Laptop
-- Press **`Cmd+Shift+0`** (or click **`27"`**) for the full 3-column command wall (`modulor-27`).
-- Press **`Cmd+Shift+9`** (or click **`13"`**) for the single-strip laptop view (`modulor-13`), where **`Cmd+Alt+A`** opens a centered 320×460 `Queue & Spaces` dialog without squeezing your terminal width.
+### 5. Auto-Responsive Scaling & 1-Click Pane Zoom
+- **Any screen, zero switching**: Resize your Herdr window across monitors or split-screen widths and `modulor-bar` automatically shifts between **Wide (`272px`/`336px`)**, **Laptop (`212px`/`256px`)**, and **Mini (`78px` Rail + `68px` Deck)** without hiding live status.
+- **Expand any pane anytime**: Click the **zoom icon** in a pane header (or **double-click** the header, or press `Cmd+Shift+Enter`) to expand that single terminal across the grid, then click **`GRID`** (or double-click again) to return to all panes.
+- **Per-machine text zoom**: Because terminal font size starts at `13px` everywhere, use `Cmd+-` / `Cmd++` once on a smaller laptop display if you want denser text—Herdr remembers zoom per screen in `view.json`.
 
 ---
 
@@ -117,7 +126,8 @@ Every quota bucket (`GEMINI 5H`, `GEMINI WK`, `3P 5H`, `3P WK`) pairs an **OLS l
 
 | Shortcut | Command | Action |
 | --- | --- | --- |
-| `Cmd+Shift+0` / `Cmd+Shift+9` | `layout.switch:modulor-27` / `modulor-13` | Switch between 27" Command Wall and 13" Focus View |
+| `Cmd+Shift+0` / `Cmd+Shift+9` | `layout.switch:modulor` | Switch to the auto-responsive `modulor` layout |
+| `Cmd+Shift+Enter` | `pane.zoom` | Expand focused pane / restore grid |
 | `Cmd+Shift+M` | `layout.toggle:panel` | Show or hide the right-hand Inspector column |
 | `Cmd+Alt+B` | `modulor-bar.blueprints` | Open **Blueprints** multi-agent board composer |
 | `Cmd+Alt+N` | `modulor-bar.new-board` | Launch starred default board (`+ Quad`) |
@@ -125,7 +135,7 @@ Every quota bucket (`GEMINI 5H`, `GEMINI WK`, `3P 5H`, `3P WK`) pairs an **OLS l
 | `Cmd+Alt+R` | `modulor-bar.next-review` | Jump to next urgent (`REVIEW` / `UNREAD`) agent |
 | `Cmd+Alt+Q` | `modulor-bar.quota` | Open multi-account **Quota** forecast popup |
 | `Cmd+Alt+C` | `modulor-bar.cost` | Open **Cost** 7-day token & API-equivalent ledger |
-| `Cmd+Alt+A` | `modulor-bar.queue` | Open **Queue & Spaces** dialog (especially handy on `13"`) |
+| `Cmd+Alt+A` | `modulor-bar.queue` | Open **Queue & Spaces** dialog |
 | `Cmd+Alt+E` | `modulor-bar.memory` | Open **Memory & Context Inspector** popup |
 | `Cmd+Alt+L` | `modulor-bar.logs` | Toggle persistent **Log Watch** window |
 
@@ -135,7 +145,7 @@ Every quota bucket (`GEMINI 5H`, `GEMINI WK`, `3P 5H`, `3P WK`) pairs an **OLS l
 
 Modulor's core multi-agent features work **out of the box with zero extra setup** across all CLI harnesses (`claude`, `codex`, `agy`, `gemini`, `opencode`, `pi`):
 
-- **Zero-config everywhere**: `Review Queue`, `[project]` chips, harness badges, `Blueprints` (`Quad 2×2` + git worktrees), `Planche` (`WALL` · `DOCS` · `PORTS`), `Workspace Git`, `Log Watch`, `+ Panel`, and `CONTEXTUAL DOCS` (indexing `AGENTS.md`, `CLAUDE.md`, `MEMORY.md`, `.cursorrules`, `RECIPE.md`, and `README.md` in each focused repo) work natively via Herdr APIs.
+- **Zero-config everywhere**: `Review Queue`, `[project]` chips (weighted by recent file edits & project manifests, even before `git init`), harness badges, `Blueprints` (`Quad 2×2` + git worktrees), `Planche` (`WALL` · `DOCS` · `PORTS`), `Workspace Git`, persistent `Swarm & Subagents` tree (`~/.cache/herdr-modulor/subagents-cache.json`), `Log Watch`, `+ Panel`, and `CONTEXTUAL DOCS` (indexing `AGENTS.md`, `CLAUDE.md`, `MEMORY.md`, `.cursorrules`, `RECIPE.md`, and `README.md` in each focused repo) work natively via Herdr APIs.
 - **Optional — Antigravity (`agy`) Multi-Account Quotas & Burn Forecast**:
   Add the statusline hook to `~/.gemini/antigravity-cli/settings.json`:
   ```json
