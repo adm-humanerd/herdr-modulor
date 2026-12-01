@@ -40,9 +40,9 @@
           "id": "sidebar-queue",
           "type": "block",
           "size": {
-            "weight": 3
+            "weight": 5
           },
-          "min": 110,
+          "min": 140,
           "window_drag": true,
           "content": {
             "mod": "modulor-queue",
@@ -52,28 +52,28 @@
           }
         },
         {
-          "id": "sidebar-quota",
-          "type": "block",
-          "size": {
-            "weight": 5
-          },
-          "min": 130,
-          "content": {
-            "mod": "modulor-quota"
-          }
-        },
-        {
           "id": "sidebar-spaces",
           "type": "block",
           "size": {
-            "px": 88
+            "weight": 3
           },
-          "min": 56,
+          "min": 96,
           "content": {
             "mod": "modulor-queue",
             "props": {
               "section": "spaces"
             }
+          }
+        },
+        {
+          "id": "sidebar-quota",
+          "type": "block",
+          "size": {
+            "px": 504
+          },
+          "min": 130,
+          "content": {
+            "mod": "modulor-quota"
           }
         }
       ]

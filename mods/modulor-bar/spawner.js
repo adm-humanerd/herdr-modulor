@@ -1,4 +1,27 @@
-import { spaces, panes, knownAgents, exec, home, run, notify, shared, checking } from "herdr";
+import { spaces, panes, knownAgents, exec, home, layout, run, notify, shared, checking } from "herdr";
+
+function findNode(node, id) {
+  if (!node) return null;
+  if (node.id === id) return node;
+  for (const ch of node.children ?? []) {
+    const f = findNode(ch, id);
+    if (f) return f;
+  }
+  return null;
+}
+
+function computeCanvasWidth(workW, cols = 3) {
+  const root = layout();
+  const pnl = findNode(root, "panel");
+  const pnlW = pnl && !pnl.hidden ? (pnl.size?.px ?? 0) + 1 : 0;
+  const mainNode = findNode(root, "main");
+  const pad = Array.isArray(mainNode?.padding)
+    ? (mainNode.padding[1] ?? 5) * 2
+    : (mainNode?.padding ?? 5) * 2;
+  const gap = (mainNode?.content?.pane?.gap ?? 5) * Math.max(0, cols - 1);
+  const baseWorkW = typeof workW === "number" && workW > 200 ? workW : 1680 + pnlW + pad + gap;
+  return Math.max(360, baseWorkW - pnlW - pad - gap);
+}
 
 export const BUILT_IN_PRESETS = [
   {
@@ -246,7 +269,8 @@ export async function spawnBlueprint(bp, opts, cx) {
   if (geo === "unite" && slots.length >= 3) {
     const p1 = await openSlot(cx, newTab.id, p0, "right", slots[1], defaultArgv);
     if (p1) {
-      run("pane.resize", { pane: p0, direction: "right", px: 130 });
+      const availW = computeCanvasWidth(opts?.workW, 2);
+      run("pane.resize", { pane: p0, direction: "right", px: Math.max(20, Math.round(availW * 0.08)) });
       await cx.sleep(60);
       await openSlot(cx, newTab.id, p1, "down", slots[2], defaultArgv);
     }
@@ -255,7 +279,10 @@ export async function spawnBlueprint(bp, opts, cx) {
     if (p1) {
       const p2 = await openSlot(cx, newTab.id, p1, "right", slots[2], defaultArgv);
       if (p2) {
-        run("pane.resize", { pane: p0, direction: "left", px: 280 });
+        const availW = computeCanvasWidth(opts?.workW, 3);
+        run("pane.resize", { pane: p0, direction: "left", px: Math.max(20, Math.round(availW / 6)) });
+        await cx.sleep(40);
+        run("pane.resize", { pane: p2, direction: "left", px: Math.max(10, Math.round(availW / 12)) });
       }
     }
   } else if (geo === "hex" || slots.length >= 5) {
@@ -269,12 +296,17 @@ export async function spawnBlueprint(bp, opts, cx) {
       }
     }
     if (topPanes.length === 3) {
-      run("pane.resize", { pane: p0, direction: "left", px: 280 });
+      const availW = computeCanvasWidth(opts?.workW, 3);
+      run("pane.resize", { pane: topPanes[0], direction: "left", px: Math.max(20, Math.round(availW / 6)) });
+      await cx.sleep(40);
+      run("pane.resize", { pane: topPanes[2], direction: "left", px: Math.max(10, Math.round(availW / 12)) });
       await cx.sleep(60);
     }
+    const colBottom = [...topPanes];
     for (let i = 3; i < slots.length; i++) {
-      const anchor = topPanes[(i - 3) % topPanes.length];
-      await openSlot(cx, newTab.id, anchor, "down", slots[i], defaultArgv);
+      const colIdx = (i - 3) % topPanes.length;
+      const np = await openSlot(cx, newTab.id, colBottom[colIdx], "down", slots[i], defaultArgv);
+      if (np) colBottom[colIdx] = np;
     }
   } else {
     // 2-pane or 4-pane Quad (2x2)

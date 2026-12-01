@@ -258,7 +258,7 @@ export default class ModulorBar extends View {
       this.spawning = true;
       cx.spawn(async (cx) => {
         try {
-          await spawnBlueprint(spec, { worktreeIsolate, inPlace }, cx);
+          await spawnBlueprint(spec, { worktreeIsolate, inPlace, workW: this.workW }, cx);
         } finally {
           this.spawning = false;
           cx.notify();

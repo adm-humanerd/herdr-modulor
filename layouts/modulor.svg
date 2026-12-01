@@ -4,11 +4,15 @@
   <line x1="46" y1="0" x2="46" y2="150" stroke="#CFC8B8" stroke-width="1"/>
   <rect x="4" y="16" width="38" height="7" fill="#B83221"/>
   <rect x="4" y="26" width="38" height="7" fill="#191816"/>
-  <line x1="0" y1="54" x2="46" y2="54" stroke="#CFC8B8" stroke-width="1"/>
-  <rect x="4" y="60" width="38" height="5" fill="#191816"/>
-  <rect x="4" y="70" width="28" height="4" fill="#8A5A0A"/>
-  <rect x="4" y="79" width="32" height="4" fill="#1B4F79"/>
-  <line x1="0" y1="118" x2="46" y2="118" stroke="#CFC8B8" stroke-width="1"/>
+  <line x1="0" y1="56" x2="46" y2="56" stroke="#CFC8B8" stroke-width="1"/>
+  <rect x="4" y="62" width="38" height="5" fill="#CFC8B8"/>
+  <rect x="4" y="70" width="30" height="4" fill="#CFC8B8"/>
+  <line x1="0" y1="96" x2="46" y2="96" stroke="#CFC8B8" stroke-width="1"/>
+  <rect x="4" y="103" width="38" height="5" fill="#191816"/>
+  <rect x="4" y="113" width="28" height="4" fill="#8A5A0A"/>
+  <rect x="4" y="122" width="32" height="4" fill="#1B4F79"/>
+  <rect x="4" y="133" width="38" height="4" fill="#191816"/>
+  <rect x="4" y="141" width="26" height="4" fill="#191816"/>
   <rect x="46" y="0" width="194" height="14" fill="#F1EDE4"/>
   <line x1="46" y1="14" x2="240" y2="14" stroke="#CFC8B8" stroke-width="1"/>
   <rect x="46" y="138" width="194" height="12" fill="#F1EDE4"/>

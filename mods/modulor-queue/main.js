@@ -595,35 +595,6 @@ export default class ModulorQueue extends View {
             .bg(t.raised)
             .child(
               h_flex()
-                .id("mq-mini-qta")
-                .h(22)
-                .px(4)
-                .items_center()
-                .justify_center()
-                .bg(t.surface)
-                .border(1)
-                .border_color(typeof g5Rem === "number" && g5Rem <= 15 ? t.blocked : t.border)
-                .font_family("Geist Mono")
-                .text_size(9.5)
-                .font_semibold()
-                .text_color(g5Col)
-                .cursor_pointer()
-                .tooltip("Quota & Token Load (Cmd+Alt+Q)")
-                .hover((s) => s.bg(t.hover))
-                .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-                .on_click(() =>
-                  openOverlay({
-                    mod: "modulor-bar",
-                    kind: "popup",
-                    width: 460,
-                    height: 340,
-                    props: { popup: "quota" },
-                  }),
-                )
-                .child(typeof g5Rem === "number" ? `G ${Math.round(g5Rem)}%` : "QTA"),
-            )
-            .child(
-              h_flex()
                 .id("mq-mini-sp")
                 .h(22)
                 .px(4)
@@ -652,6 +623,35 @@ export default class ModulorQueue extends View {
                 )
                 .when(Boolean(spAlert), (x) => x.child(div().w(5).h(5).flex_none().bg(spAlert)))
                 .child(`SP ${spList.length}`),
+            )
+            .child(
+              h_flex()
+                .id("mq-mini-qta")
+                .h(22)
+                .px(4)
+                .items_center()
+                .justify_center()
+                .bg(t.surface)
+                .border(1)
+                .border_color(typeof g5Rem === "number" && g5Rem <= 15 ? t.blocked : t.border)
+                .font_family("Geist Mono")
+                .text_size(9.5)
+                .font_semibold()
+                .text_color(g5Col)
+                .cursor_pointer()
+                .tooltip("Quota & Token Load (Cmd+Alt+Q)")
+                .hover((s) => s.bg(t.hover))
+                .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+                .on_click(() =>
+                  openOverlay({
+                    mod: "modulor-bar",
+                    kind: "popup",
+                    width: 460,
+                    height: 340,
+                    props: { popup: "quota" },
+                  }),
+                )
+                .child(typeof g5Rem === "number" ? `G ${Math.round(g5Rem)}%` : "QTA"),
             ),
         );
       })

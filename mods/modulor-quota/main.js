@@ -1,6 +1,6 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, panes, focused, layout, theme, shared, run, checking } from "herdr";
+import { spaces, panes, focused, layout, theme, shared, settings, run, checking } from "herdr";
 
 const KEY_TELEMETRY = "modulor.telemetry";
 
@@ -132,12 +132,35 @@ function sparkBars(spark, col, t) {
 
 export default class ModulorQuota extends View {
   init() {
+    this.hdrH = 26;
+    this.contentH = 0;
+    this.lastSyncKey = "";
     if (checking()) return;
+  }
+
+  syncBlockHeight() {
+    if (checking() || isNarrow() || this.contentH <= 0) return;
+    const node = findNode(layout(), "sidebar-quota");
+    if (!node || node.hidden) return;
+    const tier = shared("modulor.winTier") ?? "";
+    const maxAutoPx = tier === "laptop" ? 420 : 680;
+    const naturalPx = Math.ceil(this.hdrH + this.contentH);
+    const targetPx = Math.max(130, Math.min(maxAutoPx, naturalPx));
+    const syncKey = `${targetPx}:${tier}`;
+    if (syncKey === this.lastSyncKey) return;
+    this.lastSyncKey = syncKey;
+    const curPx = node.size?.px;
+    if (typeof curPx !== "number" || Math.abs(curPx - targetPx) > 1) {
+      run("layout.resize", { id: "sidebar-quota", px: targetPx });
+    }
   }
 
   render() {
     const t = theme();
-    if (isNarrow()) return div();
+    if (isNarrow()) {
+      this.lastSyncKey = "";
+      return div();
+    }
 
     const store = shared(KEY_TELEMETRY) ?? {};
     const activeSpace = spaces().find((s) => s.active);
@@ -194,6 +217,15 @@ export default class ModulorQuota extends View {
           .bg(t.raised)
           .border_b(1)
           .border_color(t.border)
+          .on_size_change((sz) => {
+            if (checking() || !sz?.height) return;
+            const z = Number(settings()?.zoom) || 1;
+            const h = sz.height / z;
+            if (Math.abs(h - this.hdrH) > 0.5) {
+              this.hdrH = h;
+              this.syncBlockHeight();
+            }
+          })
           .tooltip("Multi-account quota buckets, OLS burn-rate forecast (-%/h · 0% ETA), 16-bar cycle sparklines, and per-panel context load")
           .child(div().text_size(11).font_semibold().child("Quota & Token Load"))
           .child(
@@ -211,7 +243,21 @@ export default class ModulorQuota extends View {
           .min_h(0)
           .pr(4)
           .overflow_y_scrollbar()
-          .when(accounts.length === 0, (el) =>
+          .child(
+            v_flex()
+              .id("mqt-content")
+              .w_full()
+              .flex_none()
+              .on_size_change((sz) => {
+                if (checking() || !sz?.height) return;
+                const z = Number(settings()?.zoom) || 1;
+                const h = sz.height / z;
+                if (Math.abs(h - this.contentH) > 0.5 || !this.lastSyncKey) {
+                  this.contentH = h;
+                  this.syncBlockHeight();
+                }
+              })
+              .when(accounts.length === 0, (el) =>
             el.child(
               div()
                 .px(10)
@@ -424,6 +470,7 @@ export default class ModulorQuota extends View {
                     .child(div().w(`${Math.max(2, Math.min(100, pr.pct))}%`).h_full().bg(fillCol)),
                 );
             }),
+          ),
           ),
       );
   }
