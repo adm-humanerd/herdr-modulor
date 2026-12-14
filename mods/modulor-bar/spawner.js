@@ -1,4 +1,18 @@
-import { spaces, panes, knownAgents, exec, home, layout, run, notify, shared, checking } from "herdr";
+import {
+  spaces,
+  panes,
+  knownAgents,
+  exec,
+  home,
+  appHome,
+  readTextFile,
+  settings,
+  layout,
+  run,
+  notify,
+  shared,
+  checking,
+} from "herdr";
 
 function findNode(node, id) {
   if (!node) return null;
@@ -23,13 +37,62 @@ function computeCanvasWidth(workW, cols = 3) {
   return Math.max(360, baseWorkW - pnlW - pad - gap);
 }
 
+async function resolveWindowHeight() {
+  const root = layout();
+  const sb = findNode(root, "sidebar");
+  const sh = shared("modulor.sidebarHeights") ?? {};
+  if (sb && !sb.hidden && typeof sh.queue === "number" && sh.queue > 100) {
+    const sNode = findNode(root, "sidebar-spaces");
+    const qtaNode = findNode(root, "sidebar-quota");
+    const spacesVis = Boolean(sNode && !sNode.hidden);
+    const quotaVis = Boolean(qtaNode && !qtaNode.hidden);
+    if (!spacesVis && !quotaVis) {
+      return sh.queue;
+    }
+    if (!spacesVis || (typeof sh.spaces === "number" && sh.spaces > 40)) {
+      const parts = [sh.queue];
+      if (spacesVis) parts.push(sh.spaces);
+      if (quotaVis) parts.push(qtaNode.size?.px ?? 504);
+      const total = parts.reduce((acc, v) => acc + v, 0) + Math.max(0, parts.length - 1);
+      if (total > 240) return total;
+    }
+  }
+  try {
+    const raw = await readTextFile(`${appHome().replace(/\\/g, "/")}/window.json`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const rawH = parsed?.bounds?.[3];
+      const z = Number(settings()?.zoom) || 1;
+      if (typeof rawH === "number" && rawH > 240) return Math.round(rawH / z);
+    }
+  } catch {}
+  return 1080;
+}
+
+function computeCanvasHeight(winH, rows = 3) {
+  const root = layout();
+  const tabsNode = findNode(root, "tabs");
+  const statusNode = findNode(root, "status");
+  const tabsH = tabsNode && !tabsNode.hidden ? (tabsNode.size?.px ?? 34) : 0;
+  const statusH = statusNode && !statusNode.hidden ? (statusNode.size?.px ?? 26) : 0;
+  const mainNode = findNode(root, "main");
+  const padV = Array.isArray(mainNode?.padding)
+    ? (mainNode.padding[0] ?? 5) * 2
+    : (mainNode?.padding ?? 5) * 2;
+  const gapV = (mainNode?.content?.pane?.gap ?? 5) * Math.max(0, rows - 1);
+  const baseWinH = typeof winH === "number" && winH > 240 ? winH : 1080;
+  return Math.max(240, baseWinH - tabsH - statusH - padV - gapV);
+}
+
 export const BUILT_IN_PRESETS = [
   {
     id: "quad-4",
     name: "Quad 2×2 · 4 Agents",
     short: "Quad",
     geometry: "quad",
-    desc: "4 equal parallel agent panes (2×2)",
+    ratio: "2×2 · 25% × 4",
+    desc: "4 equal parallel agent panes (50%×50% each)",
+    fit: "All-purpose 4-task or 4-repo grid for laptop & desktop monitors.",
     slots: [
       { pos: "TL", kind: "agent", name: "Slot 1", folder: null, argv: null },
       { pos: "TR", kind: "agent", name: "Slot 2", folder: null, argv: null },
@@ -42,7 +105,9 @@ export const BUILT_IN_PRESETS = [
     name: "Quad 3+1 · Agents + Planche",
     short: "3+1",
     geometry: "quad",
-    desc: "3 parallel agents + Planche desk (BR)",
+    ratio: "2×2 · 3 AG + DESK",
+    desc: "3 parallel agents + Planche desk pinned bottom-right",
+    fit: "Keep WALL / DOCS / PORTS visible in BR while 3 agents work in parallel.",
     slots: [
       { pos: "TL", kind: "agent", name: "Slot 1", folder: null, argv: null },
       { pos: "TR", kind: "agent", name: "Slot 2", folder: null, argv: null },
@@ -55,7 +120,9 @@ export const BUILT_IN_PRESETS = [
     name: "Triptych 1·1·1 · 3 Columns",
     short: "3-Col",
     geometry: "triptych",
-    desc: "3 full-height agent columns side by side",
+    ratio: "3 COLS · 1 : 1 : 1",
+    desc: "3 equal full-height agent columns side by side (33.3% width)",
+    fit: "Best for wide landscape monitors & Plan → Build → Verify pipelines.",
     slots: [
       { pos: "C1", kind: "agent", name: "Plan", folder: null, argv: null },
       { pos: "C2", kind: "agent", name: "Build", folder: null, argv: null },
@@ -63,11 +130,27 @@ export const BUILT_IN_PRESETS = [
     ],
   },
   {
+    id: "stack-3",
+    name: "Stack 1·1·1 · 3 Rows",
+    short: "3-Row",
+    geometry: "stack",
+    ratio: "3 ROWS · 1 : 1 : 1",
+    desc: "3 equal full-width agent rows stacked top to bottom (33.3% height)",
+    fit: "Best for portrait (pivoted) monitors & narrow split-screen windows.",
+    slots: [
+      { pos: "R1", kind: "agent", name: "Plan", folder: null, argv: null },
+      { pos: "R2", kind: "agent", name: "Build", folder: null, argv: null },
+      { pos: "R3", kind: "agent", name: "Verify", folder: null, argv: null },
+    ],
+  },
+  {
     id: "unite-1p2",
     name: "Unité 58:42 · Lead + 2 Workers",
     short: "Unité",
     geometry: "unite",
-    desc: "58% Lead column + 2 stacked workers",
+    ratio: "LEAD 58 : 42 × 2",
+    desc: "58% primary Lead column + 2 stacked 42% worker panes",
+    fit: "Steer one primary orchestrator on the left alongside 2 workers or test runners.",
     slots: [
       { pos: "L", kind: "agent", name: "Lead", folder: null, argv: null },
       { pos: "TR", kind: "agent", name: "Worker A", folder: null, argv: null },
@@ -79,7 +162,9 @@ export const BUILT_IN_PRESETS = [
     name: "Hex Wall 3×2 · 6 Agents",
     short: "6-Grid",
     geometry: "hex",
-    desc: "Heavy 6-pane multi-project command wall",
+    ratio: "3×2 · 1:1:1 × 50:50",
+    desc: "6 equal panes across 3 columns × 2 rows",
+    fit: "High-density multi-project command wall for 27\"+ / 4K monitors.",
     slots: [
       { pos: "T1", kind: "agent", name: "Agent 1", folder: null, argv: null },
       { pos: "T2", kind: "agent", name: "Agent 2", folder: null, argv: null },
@@ -283,6 +368,18 @@ export async function spawnBlueprint(bp, opts, cx) {
         run("pane.resize", { pane: p0, direction: "left", px: Math.max(20, Math.round(availW / 6)) });
         await cx.sleep(40);
         run("pane.resize", { pane: p2, direction: "left", px: Math.max(10, Math.round(availW / 12)) });
+      }
+    }
+  } else if (geo === "stack" && slots.length >= 3) {
+    const p1 = await openSlot(cx, newTab.id, p0, "down", slots[1], defaultArgv);
+    if (p1) {
+      const p2 = await openSlot(cx, newTab.id, p1, "down", slots[2], defaultArgv);
+      if (p2) {
+        const winH = await resolveWindowHeight();
+        const availH = computeCanvasHeight(winH, 3);
+        run("pane.resize", { pane: p0, direction: "up", px: Math.max(20, Math.round(availH / 6)) });
+        await cx.sleep(40);
+        run("pane.resize", { pane: p2, direction: "up", px: Math.max(10, Math.round(availH / 12)) });
       }
     }
   } else if (geo === "hex" || slots.length >= 5) {

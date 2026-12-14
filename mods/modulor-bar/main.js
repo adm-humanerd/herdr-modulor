@@ -224,7 +224,7 @@ export default class ModulorBar extends View {
       return;
     }
     if (cmd === "blueprints") {
-      openOverlay({ mod: "modulor-blueprint", kind: "dialog", width: 620, height: 520 });
+      openOverlay({ mod: "modulor-blueprint", kind: "dialog", width: 660, height: 560 });
       return;
     }
     if (cmd === "planche") {

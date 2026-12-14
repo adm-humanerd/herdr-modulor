@@ -26,7 +26,9 @@ const PRESETS = [
     name: "Quad 2×2 · 4 Agents",
     short: "Quad",
     geometry: "quad",
-    desc: "4 equal parallel agent panes (2×2)",
+    ratio: "2×2 · 25% × 4",
+    desc: "4 equal parallel agent panes (50%×50% each)",
+    fit: "All-purpose 4-task or 4-repo grid for laptop & desktop monitors.",
     slots: [
       { pos: "TL", kind: "agent", name: "Slot 1", folder: null, argv: null },
       { pos: "TR", kind: "agent", name: "Slot 2", folder: null, argv: null },
@@ -39,7 +41,9 @@ const PRESETS = [
     name: "Quad 3+1 · Agents + Planche",
     short: "3+1",
     geometry: "quad",
-    desc: "3 parallel agents + Planche desk (BR)",
+    ratio: "2×2 · 3 AG + DESK",
+    desc: "3 parallel agents + Planche desk pinned bottom-right",
+    fit: "Keep WALL / DOCS / PORTS visible in BR while 3 agents work in parallel.",
     slots: [
       { pos: "TL", kind: "agent", name: "Slot 1", folder: null, argv: null },
       { pos: "TR", kind: "agent", name: "Slot 2", folder: null, argv: null },
@@ -52,7 +56,9 @@ const PRESETS = [
     name: "Triptych 1·1·1 · 3 Columns",
     short: "3-Col",
     geometry: "triptych",
-    desc: "3 full-height agent columns side by side",
+    ratio: "3 COLS · 1 : 1 : 1",
+    desc: "3 equal full-height agent columns side by side (33.3% width)",
+    fit: "Best for wide landscape monitors & Plan → Build → Verify pipelines.",
     slots: [
       { pos: "C1", kind: "agent", name: "Plan", folder: null, argv: null },
       { pos: "C2", kind: "agent", name: "Build", folder: null, argv: null },
@@ -60,11 +66,27 @@ const PRESETS = [
     ],
   },
   {
+    id: "stack-3",
+    name: "Stack 1·1·1 · 3 Rows",
+    short: "3-Row",
+    geometry: "stack",
+    ratio: "3 ROWS · 1 : 1 : 1",
+    desc: "3 equal full-width agent rows stacked top to bottom (33.3% height)",
+    fit: "Best for portrait (pivoted) monitors & narrow split-screen windows.",
+    slots: [
+      { pos: "R1", kind: "agent", name: "Plan", folder: null, argv: null },
+      { pos: "R2", kind: "agent", name: "Build", folder: null, argv: null },
+      { pos: "R3", kind: "agent", name: "Verify", folder: null, argv: null },
+    ],
+  },
+  {
     id: "unite-1p2",
     name: "Unité 58:42 · Lead + 2 Workers",
     short: "Unité",
     geometry: "unite",
-    desc: "58% Lead column + 2 stacked workers",
+    ratio: "LEAD 58 : 42 × 2",
+    desc: "58% primary Lead column + 2 stacked 42% worker panes",
+    fit: "Steer one primary orchestrator on the left alongside 2 workers or test runners.",
     slots: [
       { pos: "L", kind: "agent", name: "Lead", folder: null, argv: null },
       { pos: "TR", kind: "agent", name: "Worker A", folder: null, argv: null },
@@ -76,7 +98,9 @@ const PRESETS = [
     name: "Hex Wall 3×2 · 6 Agents",
     short: "6-Grid",
     geometry: "hex",
-    desc: "Heavy 6-pane multi-project command wall",
+    ratio: "3×2 · 1:1:1 × 50:50",
+    desc: "6 equal panes across 3 columns × 2 rows",
+    fit: "High-density multi-project command wall for 27\"+ / 4K monitors.",
     slots: [
       { pos: "T1", kind: "agent", name: "Agent 1", folder: null, argv: null },
       { pos: "T2", kind: "agent", name: "Agent 2", folder: null, argv: null },
@@ -87,6 +111,55 @@ const PRESETS = [
     ],
   },
 ];
+
+const GEOMETRY_META = {
+  quad: {
+    ratio: "2×2 · EQUAL",
+    fit: "Balanced multi-pane grid for general parallel workflows.",
+  },
+  triptych: {
+    ratio: "3 COLS · 1 : 1 : 1",
+    fit: "3 equal full-height columns for landscape/widescreen displays.",
+  },
+  stack: {
+    ratio: "3 ROWS · 1 : 1 : 1",
+    fit: "3 equal full-width stacked rows for portrait monitors & narrow splits.",
+  },
+  unite: {
+    ratio: "LEAD 58 : 42 × 2",
+    fit: "Primary Lead column paired with 2 stacked worker panes.",
+  },
+  hex: {
+    ratio: "3×2 · 1:1:1 × 50:50",
+    fit: "High-density 6-pane command wall for 27\"+ / 4K monitors.",
+  },
+};
+
+const PY_DETECT_TAB_GEO = [
+  "import json, subprocess, sys",
+  "tab_id = sys.argv[1] if len(sys.argv) > 1 else ''",
+  "p = subprocess.Popen(['hc', 'connect'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)",
+  "p.stdin.write(json.dumps({'jsonrpc':'2.0','id':1,'method':'doc.get','params':{'name':'herdr-app'}}) + '\\n')",
+  "p.stdin.flush()",
+  "line = p.stdout.readline()",
+  "p.terminate()",
+  "doc = json.loads(line).get('result', {}).get('value', {})",
+  "geo = ''",
+  "for sp in doc.get('spaces', []):",
+  "  for tb in sp.get('tabs', []):",
+  "    if tb.get('id') == tab_id:",
+  "      node = tb.get('root') or {}",
+  "      while isinstance(node.get('children'), list) and len(node['children']) == 1 and (node['children'][0] or {}).get('type') in ('row', 'column'):",
+  "        node = node['children'][0]",
+  "      rt = node.get('type')",
+  "      ch = node.get('children') or []",
+  "      if rt == 'column' and len(ch) >= 3: geo = 'stack'",
+  "      elif rt == 'row' and len(ch) == 2 and (ch[1] or {}).get('type') == 'column': geo = 'unite'",
+  "      elif rt == 'row' and len(ch) == 3 and any((c or {}).get('type') == 'column' for c in ch): geo = 'hex'",
+  "      elif rt == 'row' and len(ch) >= 3: geo = 'triptych'",
+  "      elif rt in ('row', 'column'): geo = 'quad'",
+  "print(geo)",
+].join("\n");
 
 const PY_SCAN_REPOS = [
   "import json, os, pathlib",
@@ -158,6 +231,9 @@ function miniWireframe(geometry, t, active) {
   if (geometry === "triptych") {
     return h_flex().w(24).h(16).gap(1).children([box(), box(), box()]);
   }
+  if (geometry === "stack") {
+    return v_flex().w(24).h(17).gap(1).children([box(), box(), box()]);
+  }
   if (geometry === "unite") {
     return h_flex()
       .w(24)
@@ -180,6 +256,74 @@ function miniWireframe(geometry, t, active) {
     .gap(1)
     .child(h_flex().flex_1().gap(1).children([box(), box()]))
     .child(h_flex().flex_1().gap(1).children([box(), box()]));
+}
+
+function largeWireframe(geometry, slots, selectedSlot, t, onSelectSlot) {
+  const cell = (idx, fixedW) => {
+    const s = slots[idx];
+    if (!s) return div().flex_1().size_full().border(1).border_color(t.border).bg(t.chrome);
+    const sel = idx === selectedSlot;
+    const isMod = s.kind === "mod";
+    const lbl = s.pos || `#${idx + 1}`;
+    const el = div()
+      .id(`mbp-wf-${idx}`)
+      .flex()
+      .items_center()
+      .justify_center()
+      .bg(sel ? "#191816" : isMod ? "#E6EEF5" : t.surface)
+      .border(1)
+      .border_color(sel ? "#191816" : isMod ? t.done : t.input)
+      .font_family("Geist Mono")
+      .text_size(8.5)
+      .font_bold()
+      .text_color(sel ? "#FAF8F4" : isMod ? t.done : t.muted)
+      .cursor_pointer()
+      .tooltip(`Select slot ${lbl} (${slotKindLabel(s)})`)
+      .hover((st) => st.border_color(t.foreground))
+      .on_click((_e, cx) => onSelectSlot(idx, cx))
+      .child(lbl);
+    return fixedW ? el.w(fixedW).h_full() : el.flex_1().size_full();
+  };
+
+  let inner;
+  if (geometry === "triptych") {
+    inner = h_flex().size_full().gap(2).children([cell(0), cell(1), cell(2)]);
+  } else if (geometry === "stack") {
+    inner = v_flex().size_full().gap(2).children([cell(0), cell(1), cell(2)]);
+  } else if (geometry === "unite") {
+    inner = h_flex()
+      .size_full()
+      .gap(2)
+      .child(cell(0, 44))
+      .child(v_flex().flex_1().h_full().gap(2).children([cell(1), cell(2)]));
+  } else if (geometry === "hex") {
+    inner = v_flex()
+      .size_full()
+      .gap(2)
+      .child(h_flex().flex_1().gap(2).children([cell(0), cell(1), cell(2)]))
+      .child(h_flex().flex_1().gap(2).children([cell(3), cell(4), cell(5)]));
+  } else if (slots.length <= 2) {
+    inner = h_flex()
+      .size_full()
+      .gap(2)
+      .children(slots.map((_, i) => cell(i)));
+  } else {
+    inner = v_flex()
+      .size_full()
+      .gap(2)
+      .child(h_flex().flex_1().gap(2).children([cell(0), cell(1)]))
+      .child(h_flex().flex_1().gap(2).children([cell(2), cell(3)]));
+  }
+
+  return div()
+    .w(84)
+    .h(56)
+    .p(3)
+    .flex_none()
+    .bg(t.chrome)
+    .border(1)
+    .border_color(t.border)
+    .child(inner);
 }
 
 export default class ModulorBlueprint extends View {
@@ -393,22 +537,42 @@ export default class ModulorBlueprint extends View {
 
     const nm = this.saveName.trim() || `${activeTab?.name || "Board"} (${slots.length}P)`;
     const id = `custom-${Date.now()}`;
-    const newBp = {
-      id,
-      name: nm,
-      short: nm.slice(0, 8),
-      geometry: slots.length >= 5 ? "hex" : slots.length === 3 ? "triptych" : "quad",
-      desc: `Saved ${slots.length}-pane board`,
-      slots,
-    };
-    const st = this.getStore();
-    this.updateStore({ custom: [...(st.custom ?? []), newBp] });
-    this.selectedId = id;
-    this.draftSlots = null;
+    const fallbackGeo = slots.length >= 5 ? "hex" : slots.length === 3 ? "triptych" : "quad";
+    const tabId = activeTab.id;
     this.saveMode = false;
     this.saveName = "";
-    notify({ title: "Board saved as blueprint", body: `${nm} (${slots.length} slots)`, level: "success" });
-    cx.notify();
+
+    const commit = (geometry, notifyCx) => {
+      const newBp = {
+        id,
+        name: nm,
+        short: nm.slice(0, 8),
+        geometry: geometry || fallbackGeo,
+        desc: `Saved ${slots.length}-pane board`,
+        slots,
+      };
+      const st = this.getStore();
+      this.updateStore({ custom: [...(st.custom ?? []), newBp] });
+      this.selectedId = id;
+      this.draftSlots = null;
+      notify({ title: "Board saved as blueprint", body: `${nm} (${slots.length} slots)`, level: "success" });
+      notifyCx.notify();
+    };
+
+    if (checking()) {
+      commit(fallbackGeo, cx);
+      return;
+    }
+
+    cx.spawn(async (cx) => {
+      let geo = fallbackGeo;
+      try {
+        const res = await exec("python3", ["-c", PY_DETECT_TAB_GEO, tabId], { timeout: 2500 });
+        const detected = res.code === 0 ? String(res.stdout || "").trim() : "";
+        if (["quad", "triptych", "stack", "unite", "hex"].includes(detected)) geo = detected;
+      } catch {}
+      commit(geo, cx);
+    });
   }
 
   launchSelected() {
@@ -640,20 +804,73 @@ export default class ModulorBlueprint extends View {
               .min_w(0)
               .h_full()
               .child(
-                // Quick Persona + Worktree Isolation Bar
+                // Preset Form Card + Quick Persona & Worktree Isolation Bar
                 v_flex()
                   .px(12)
-                  .py(8)
-                  .gap(6)
+                  .py(9)
+                  .gap(8)
                   .flex_none()
                   .bg(t.surface)
                   .border_b(1)
                   .border_color(t.border)
                   .child(
-                    div()
-                      .text_size(11)
-                      .text_color(t.muted)
-                      .child(cur.desc || ""),
+                    h_flex()
+                      .gap(10)
+                      .items_center()
+                      .child(
+                        largeWireframe(cur.geometry, slots, this.selectedSlot, t, (idx, cx) => {
+                          this.selectedSlot = idx;
+                          cx.notify();
+                        }),
+                      )
+                      .child(
+                        v_flex()
+                          .flex_1()
+                          .min_w(0)
+                          .gap(3)
+                          .child(
+                            h_flex()
+                              .gap(6)
+                              .items_center()
+                              .justify_between()
+                              .child(
+                                div()
+                                  .flex_1()
+                                  .min_w(0)
+                                  .truncate()
+                                  .text_size(11.5)
+                                  .font_semibold()
+                                  .text_color(t.foreground)
+                                  .child(cur.name || "Board"),
+                              )
+                              .child(
+                                div()
+                                  .px(5)
+                                  .py(1)
+                                  .flex_none()
+                                  .bg(t.raised)
+                                  .border(1)
+                                  .border_color(t.border)
+                                  .font_family("Geist Mono")
+                                  .text_size(9)
+                                  .font_semibold()
+                                  .text_color(t.foreground)
+                                  .child(cur.ratio || GEOMETRY_META[cur.geometry]?.ratio || `${slots.length} SLOTS`),
+                              ),
+                          )
+                          .child(
+                            div()
+                              .text_size(10.5)
+                              .text_color(t.foreground)
+                              .child(cur.desc || ""),
+                          )
+                          .child(
+                            div()
+                              .text_size(10)
+                              .text_color(t.muted)
+                              .child(cur.fit || GEOMETRY_META[cur.geometry]?.fit || ""),
+                          ),
+                      ),
                   )
                   .child(
                     h_flex()

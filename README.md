@@ -67,11 +67,41 @@ Your existing layouts stay untouched; you can switch back to Herdr's default lay
 Click **`+ Quad`** in the top bar (or press `Cmd+Alt+N`) to open a fresh `2×2` grid of four coding agents immediately. If you already opened a blank single-shell tab, click the **`Compose Quad`** pill that appears in the top bar to split that tab into your starred default board in place.
 
 ### 2. Mix Projects, Mix Harnesses & Isolate Branches (`Blueprints` / `Cmd+Alt+B`)
-Press `Cmd+Alt+B` (or click **`Blueprints`**) to customize a board before spawning:
-- **5 Architectural Presets**: **`Quad 2×2 · 4 Agents` (★ default)**, `Quad 3+1` (3 agents + `Planche`), `Triptych 1·1·1` (3 equal full-height columns), `Unité 58:42` (wide Lead + 2 workers), and `Hex Wall 3×2` (6 equal panes) — all dynamically proportioned from your live canvas width across any monitor size.
+Press `Cmd+Alt+B` (or click **`Blueprints`**) to inspect each preset's geometry and customize a board before spawning:
+- **6 Architectural Presets**: **`Quad 2×2 · 4 Agents` (★ default)**, `Quad 3+1` (3 agents + `Planche`), `Triptych 1·1·1` (3 equal full-height columns), **`Stack 1·1·1` (3 equal full-width stacked rows)**, `Unité 58:42` (wide Lead + 2 workers), and `Hex Wall 3×2` (6 equal panes) — all dynamically proportioned from your live canvas width and height across landscape, portrait (pivoted), and split-screen monitors.
+- **Interactive Preset Form Preview**: Selecting any preset inside `Blueprints` displays a clickable architectural schematic (`TL/TR/BL/BR`, `C1/C2/C3`, `R1/R2/R3`, `L/TR/BR`, `T1..B3`), its exact split ratio badge, and its recommended display/workflow fit.
 - **Multi-Project Dealing (`Deal 1..N`)**: Assign different local repositories to each slot automatically, or pick folders and harnesses (`claude`, `codex`, `agy`, `gemini`, `opencode`, `pi`, `shell`, or tool views like `Planche`) slot by slot.
 - **Automatic Git Worktree Isolation**: Toggle `Worktree Isolate` to spawn each slot on its own detached git worktree under `~/.herdr/worktrees/<repo>-slotN` so parallel agents never clobber each other's working tree.
-- **Save Your Own Layout**: Arrange panes by hand, click **`+ Save Current Board`** inside `Blueprints`, optionally click **`★ Set Default`**, and both `+ <Board>` (`Cmd+Alt+N`) and `Compose <Board>` switch to your template.
+- **Save Your Own Layout**: Arrange panes by hand, click **`+ Save Current Board`** inside `Blueprints` (automatically detecting whether your tab is `Quad`, `Triptych`, `Stack`, `Unité`, or `Hex`), optionally click **`★ Set Default`**, and both `+ <Board>` (`Cmd+Alt+N`) and `Compose <Board>` switch to your template.
+
+#### Blueprint Preset Forms (`Cmd+Alt+B`)
+
+```text
+  Quad 2×2 (Quad)       Quad 3+1 (3+1)        Triptych 1·1·1 (3-Col)
+  ┌──────┬──────┐       ┌──────┬──────┐       ┌────┬────┬────┐
+  │  TL  │  TR  │       │  TL  │  TR  │       │    │    │    │
+  ├──────┼──────┤       ├──────┼──────┤       │ C1 │ C2 │ C3 │
+  │  BL  │  BR  │       │  BL  │PLANCH│       │    │    │    │
+  └──────┴──────┘       └──────┴──────┘       └────┴────┴────┘
+
+  Stack 1·1·1 (3-Row)   Unité 58:42 (Unité)   Hex Wall 3×2 (6-Grid)
+  ┌──────────────┐      ┌────────┬─────┐      ┌────┬────┬────┐
+  │      R1      │      │        │  TR │      │ T1 │ T2 │ T3 │
+  ├──────────────┤      │   L    ├─────┤      ├────┼────┼────┤
+  │      R2      │      │  58%   │  BR │      │ B1 │ B2 │ B3 │
+  ├──────────────┤      └────────┴─────┘      └────┴────┴────┘
+  │      R3      │
+  └──────────────┘
+```
+
+| Preset (`Short Tag`) | Geometry & Dynamic Ratio | Default Slots | Best Monitor & Workflow Fit |
+| --- | --- | --- | --- |
+| **`Quad 2×2 · 4 Agents`** (`Quad` ★) | `2×2` grid · `50% × 50%` (`25%` each) | `TL`, `TR`, `BL`, `BR` (`Slot 1–4`) | All-purpose 4-task or 4-repo parallel coding on laptop and desktop displays. |
+| **`Quad 3+1 · Agents + Planche`** (`3+1`) | `2×2` grid · 3 agents + `Planche` desk | `TL`, `TR`, `BL` agents + `BR` (`Planche`) | Keep `WALL / DOCS / PORTS` visible in `BR` while 3 agents execute in parallel. |
+| **`Triptych 1·1·1 · 3 Columns`** (`3-Col`) | 3 full-height columns · `1 : 1 : 1` (`33.3%` width each) | `C1` (`Plan`), `C2` (`Build`), `C3` (`Verify`) | Wide landscape / ultrawide monitors and side-by-side `Plan → Build → Verify` pipelines. |
+| **`Stack 1·1·1 · 3 Rows`** (`3-Row`) | 3 full-width stacked rows · `1 : 1 : 1` (`33.3%` height each) | `R1` (`Plan`), `R2` (`Build`), `R3` (`Verify`) | **Portrait (pivoted) monitors** and narrow split-screen windows where wide terminal lines matter. |
+| **`Unité 58:42 · Lead + 2 Workers`** (`Unité`) | Asymmetric `58%` left + `42%` split right | `L` (`Lead`), `TR` (`Worker A`), `BR` (`Worker B`) | Steering one primary orchestrator/architect on the left alongside 2 sub-tasks or test runners. |
+| **`Hex Wall 3×2 · 6 Agents`** (`6-Grid`) | `3×2` wall · `1:1:1` cols × `50:50` rows | `T1–T3`, `B1–B3` (`Agent 1–6`) | High-density multi-project command wall for `27"+` / 4K desktop displays. |
 
 ### 3. Monitor Agents, Read Plans & Watch Ports (`Planche` / `Cmd+Alt+P`)
 Press `Cmd+Alt+P` (or click **`Planche`**) to open Modulor's dedicated command desk tab with three views:
@@ -170,7 +200,7 @@ Modulor's core multi-agent features work **out of the box with zero extra setup*
 - **Why does my terminal palette look washed out or dark inside a light sidebar?**
   Check `~/.config/herdr-app/settings.json` and verify `"theme": "corbusier-light"` and `"appearance": "light"` are both set (`"minimum_contrast": 4.2` recommended).
 - **How do I change what `+ Quad` (`Cmd+Alt+N`) launches?**
-  Open `Blueprints` (`Cmd+Alt+B`), save or select any custom board (like `Triptych 1·1·1` or your saved workspace layout), and click **`★ Set Default`**. The top button (`+ <Board>`), `Compose <Board>`, and `Cmd+Alt+N` will use your new default.
+  Open `Blueprints` (`Cmd+Alt+B`), select or save any board (like `Triptych 1·1·1`, `Stack 1·1·1` for portrait screens, or your saved workspace layout), and click **`★ Set Default`**. The top button (`+ <Board>`), `Compose <Board>`, and `Cmd+Alt+N` will use your new default.
 - **How do I return to Herdr's built-in layout?**
   Press `Ctrl+Shift+L` anytime to switch back to another layout, or run `herdr-app check` after any customization to confirm zero errors.
 

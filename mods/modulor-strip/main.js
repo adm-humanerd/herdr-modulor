@@ -53,6 +53,7 @@ const BP_SHORTS = {
   "quad-4": "Quad",
   "quad-3p1": "3+1",
   "triptych-3": "3-Col",
+  "stack-3": "3-Row",
   "unite-1p2": "Unité",
   "hex-6": "6-Grid",
 };

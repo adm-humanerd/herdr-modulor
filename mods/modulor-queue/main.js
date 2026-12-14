@@ -12,6 +12,7 @@ import {
   setAgentOrder,
   setBadge,
   run,
+  settings,
   window,
   checking,
   openOverlay,
@@ -21,6 +22,15 @@ import {
 
 const KEY_TELEMETRY = "modulor.telemetry";
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
+
+function recordSidebarSectionHeight(key, rawH) {
+  if (checking() || !rawH || rawH < 20) return;
+  const z = Number(settings()?.zoom) || 1;
+  const h = Math.round(rawH / z);
+  const cur = shared("modulor.sidebarHeights") ?? {};
+  if (typeof cur[key] === "number" && Math.abs(cur[key] - h) <= 2) return;
+  setShared("modulor.sidebarHeights", { ...cur, [key]: h });
+}
 
 function findNode(node, id) {
   if (!node) return null;
@@ -185,6 +195,9 @@ export default class ModulorQueue extends View {
       .min_h(0)
       .bg(t.chrome)
       .text_color(t.foreground)
+      .on_size_change((sz) => {
+        if (!props()?.popup) recordSidebarSectionHeight("spaces", sz?.height);
+      })
       .child(
         h_flex()
           .h(26)
@@ -469,10 +482,14 @@ export default class ModulorQueue extends View {
     });
 
     return v_flex()
+      .id("modulor-queue")
       .size_full()
       .min_h(0)
       .bg(t.chrome)
       .text_color(t.foreground)
+      .on_size_change((sz) => {
+        if (!isPopup && section === "queue") recordSidebarSectionHeight("queue", sz?.height);
+      })
       .child(
         h_flex()
           .h(compact ? 32 : 36)
